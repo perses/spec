@@ -38,6 +38,7 @@ const (
 	KindSilencesQuery   Kind = "SilencesQuery"
 	KindJsonQuery       Kind = "JsonQuery"
 	KindGraphQuery      Kind = "GraphQuery"
+	KindExpressionQuery Kind = "ExpressionQuery"
 	KindExplore         Kind = "Explore"
 	KindAnnotation      Kind = "Annotation"
 )
@@ -55,6 +56,7 @@ var KindMap = map[Kind]bool{
 	KindSilencesQuery:   true,
 	KindJsonQuery:       true,
 	KindGraphQuery:      true,
+	KindExpressionQuery: true,
 	KindExplore:         true,
 	KindAnnotation:      true,
 }
@@ -68,7 +70,8 @@ func (k Kind) IsQuery() bool {
 		k == KindAlertsQuery ||
 		k == KindSilencesQuery ||
 		k == KindJsonQuery ||
-		k == KindGraphQuery
+		k == KindGraphQuery ||
+		k == KindExpressionQuery
 }
 
 type Metadata struct {

@@ -22,6 +22,7 @@ package plugin
 		#KindSilencesQuery |
 		#KindJsonQuery |
 		#KindGraphQuery |
+		#KindExpressionQuery |
 		#KindExplore |
 		#KindAnnotation
 
@@ -37,6 +38,7 @@ package plugin
 #KindSilencesQuery:   #Kind & "SilencesQuery"
 #KindJsonQuery:       #Kind & "JsonQuery"
 #KindGraphQuery:      #Kind & "GraphQuery"
+#KindExpressionQuery: #Kind & "ExpressionQuery"
 #KindExplore:         #Kind & "Explore"
 #KindAnnotation:      #Kind & "Annotation"
 

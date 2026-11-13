@@ -47,6 +47,7 @@ export interface QueryType {
   SilencesQuery: SilencesData;
   JsonQuery: JsonData;
   GraphQuery: GraphData;
+  ExpressionQuery: TimeSeriesData;
 }
 
 /**
@@ -63,6 +64,7 @@ export function isValidQueryPluginType(type: string): type is QueryPluginType {
     'SilencesQuery',
     'JsonQuery',
     'GraphQuery',
+    'ExpressionQuery',
   ].includes(type as QueryPluginType);
 }
 
