@@ -122,6 +122,7 @@ describe('linkSchema', () => {
     [{ name: 'Traffic', tags: ['é'.repeat(51)] }, 'cannot contain more than 50 characters'],
     [{ name: 'Traffic', tags: ['\u0085'] }, 'link tag must not be empty'],
     [{ url: 'https://perses.dev', placement: 'panel' }, 'Invalid option'],
+    [{ url: 'https://perses.dev', placement: '' }, 'Invalid option'],
   ])('rejects %j', (input, message) => {
     expect(() => linkSchema.parse(input)).toThrow(message);
   });

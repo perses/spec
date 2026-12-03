@@ -141,28 +141,34 @@ public class SpecUnmarshalTest {
 
     @Test
     public void testUnmarshalLinkPlacement() throws Exception {
-        String json = """
+        String header = """
                 {
                   "panels": {},
                   "layouts": [],
                   "duration": "1h",
                   "links": [
-                    {"name": "Category", "url": "https://perses.dev", "placement": "data"}
+                    {"name": "Docs", "url": "https://perses.dev", "placement": "header"}
                   ]
                 }
                 """;
+        Spec dashboard = mapper.readValue(header, Spec.class);
+        assertEquals(Link.LinkPlacement.HEADER, dashboard.Links.get(0).placement);
 
-        Spec dashboard = mapper.readValue(json, Spec.class);
-        assertEquals(Link.LinkPlacement.DATA, dashboard.Links.get(0).placement);
+        Link data = mapper.readValue("""
+                {"url": "https://perses.dev", "placement": "data"}
+                """, Link.class);
+        assertEquals(Link.LinkPlacement.DATA, data.placement);
 
-        String unknown = """
+        assertThrows(InvalidFormatException.class, () -> mapper.readValue("""
+                {"url": "https://perses.dev", "placement": ""}
+                """, Link.class));
+        assertThrows(InvalidFormatException.class, () -> mapper.readValue("""
                 {
                   "panels": {},
                   "layouts": [],
                   "duration": "1h",
                   "links": [{"url": "https://perses.dev", "placement": "panel"}]
                 }
-                """;
-        assertThrows(InvalidFormatException.class, () -> mapper.readValue(unknown, Spec.class));
+                """, Spec.class));
     }
 }

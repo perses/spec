@@ -38,3 +38,12 @@ paddedTagLink: #Link & {name: "Traffic", tags: [" \(strings.Repeat("a", 50)) "]}
 headerLink: #Link & {name: "Docs", url: "https://perses.dev", placement: "header"}
 dataLink: #Link & {url: "https://perses.dev", placement: "data"}
 dataTagLink: #Link & {name: "Traffic", tags: ["traffic"], placement: "data"}
+dashboardHeaderLinks: #Spec & {
+	panels: {}
+	layouts: []
+	duration: "1h"
+	links: [
+		{name: "Docs", url: "https://perses.dev"},
+		{name: "Docs", url: "https://perses.dev", placement: "header"},
+	]
+}

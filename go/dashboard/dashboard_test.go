@@ -52,6 +52,26 @@ func TestUnmarshalSpec(t *testing.T) {
 			wantErr: `datasource "prom" must not be null`,
 		},
 		{
+			name: "dashboard link header",
+			json: `{"panels":{},"layouts":[],"duration":"1h","links":[{"name":"Docs","url":"https://perses.dev"},{"name":"Docs","url":"https://perses.dev","placement":"header"}]}`,
+			yaml: "{panels: {}, layouts: [], duration: 1h, links: [{name: Docs, url: https://perses.dev}, {name: Docs, url: https://perses.dev, placement: header}]}",
+			want: Spec{
+				Panels:   map[string]*Panel{},
+				Layouts:  []Layout{},
+				Duration: "1h",
+				Links: []Link{
+					{Name: "Docs", URL: "https://perses.dev"},
+					{Name: "Docs", URL: "https://perses.dev", Placement: LinkPlacementHeader},
+				},
+			},
+		},
+		{
+			name:    "dashboard link data placement",
+			json:    `{"panels":{},"layouts":[],"duration":"1h","links":[{"url":"https://perses.dev","placement":"data"}]}`,
+			yaml:    "{panels: {}, layouts: [], duration: 1h, links: [{url: https://perses.dev, placement: data}]}",
+			wantErr: `dashboard links[0] placement "data" is only valid on a panel link`,
+		},
+		{
 			name:    "layout item without content",
 			json:    `{"panels":{},"layouts":[{"kind":"Grid","spec":{"items":[{"x":0,"y":0,"width":1,"height":1}]}}]}`,
 			yaml:    "{panels: {}, layouts: [{kind: Grid, spec: {items: [{x: 0, y: 0, width: 1, height: 1}]}}]}",
