@@ -44,8 +44,5 @@ import (
 	refreshInterval?: common.#DurationString         @go(RefreshInterval)
 	timezone?:        string                         @go(Timezone)
 	// data binds a panel anchor. A dashboard link stays in the header menu.
-	links?: [...#Link] @go(Links,[]Link)
-	if links != _|_ {
-		_dataPlacement: [ for link in links if link.placement != _|_ if link.placement != "header" {link}] & []
-	}
+	links?: [...(#Link) & {placement?: "header"}] @go(Links,[]Link)
 }
