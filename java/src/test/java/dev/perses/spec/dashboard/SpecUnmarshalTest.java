@@ -136,5 +136,39 @@ public class SpecUnmarshalTest {
         assertEquals("todo", urlLink.name);
         assertEquals("", urlLink.url);
         assertNull(urlLink.tags);
+        assertNull(urlLink.placement);
+    }
+
+    @Test
+    public void testUnmarshalLinkPlacement() throws Exception {
+        String header = """
+                {
+                  "panels": {},
+                  "layouts": [],
+                  "duration": "1h",
+                  "links": [
+                    {"name": "Docs", "url": "https://perses.dev", "placement": "header"}
+                  ]
+                }
+                """;
+        Spec dashboard = mapper.readValue(header, Spec.class);
+        assertEquals(Link.LinkPlacement.HEADER, dashboard.Links.get(0).placement);
+
+        Link data = mapper.readValue("""
+                {"url": "https://perses.dev", "placement": "data"}
+                """, Link.class);
+        assertEquals(Link.LinkPlacement.DATA, data.placement);
+
+        assertThrows(InvalidFormatException.class, () -> mapper.readValue("""
+                {"url": "https://perses.dev", "placement": ""}
+                """, Link.class));
+        assertThrows(InvalidFormatException.class, () -> mapper.readValue("""
+                {
+                  "panels": {},
+                  "layouts": [],
+                  "duration": "1h",
+                  "links": [{"url": "https://perses.dev", "placement": "panel"}]
+                }
+                """, Spec.class));
     }
 }

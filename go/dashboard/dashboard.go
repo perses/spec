@@ -133,5 +133,10 @@ func (d *Spec) validate() error {
 	if len(d.Duration) == 0 {
 		d.Duration = "1h"
 	}
+	for i, link := range d.Links {
+		if link.Placement == LinkPlacementData {
+			return fmt.Errorf("dashboard links[%d] placement %q is only valid on a panel link", i, link.Placement)
+		}
+	}
 	return validateTimezone(d.Timezone)
 }

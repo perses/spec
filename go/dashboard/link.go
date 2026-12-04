@@ -28,15 +28,65 @@ import (
 // When Tags is set, URL must be empty, every tag must be non-empty, and Name is required.
 // KeepTime, IncludeVariables and TargetBlank apply to both.
 // RenderVariables only interpolates $var inside a URL, so a tag menu cannot set it.
+// Placement chooses the header menu or a data anchor.
+// Omitted means the header menu. An explicit empty string is invalid.
 type Link struct {
-	Name             string   `json:"name,omitempty" yaml:"name,omitempty"`
-	URL              string   `json:"url,omitempty" yaml:"url,omitempty"`
-	Tooltip          string   `json:"tooltip,omitempty" yaml:"tooltip,omitempty"`
-	RenderVariables  bool     `json:"renderVariables,omitempty" yaml:"renderVariables,omitempty"`
-	TargetBlank      bool     `json:"targetBlank,omitempty" yaml:"targetBlank,omitempty"`
-	Tags             []string `json:"tags,omitempty" yaml:"tags,omitempty"`
-	KeepTime         bool     `json:"keepTime,omitempty" yaml:"keepTime,omitempty"`
-	IncludeVariables bool     `json:"includeVariables,omitempty" yaml:"includeVariables,omitempty"`
+	Name             string        `json:"name,omitempty" yaml:"name,omitempty"`
+	URL              string        `json:"url,omitempty" yaml:"url,omitempty"`
+	Tooltip          string        `json:"tooltip,omitempty" yaml:"tooltip,omitempty"`
+	RenderVariables  bool          `json:"renderVariables,omitempty" yaml:"renderVariables,omitempty"`
+	TargetBlank      bool          `json:"targetBlank,omitempty" yaml:"targetBlank,omitempty"`
+	Tags             []string      `json:"tags,omitempty" yaml:"tags,omitempty"`
+	KeepTime         bool          `json:"keepTime,omitempty" yaml:"keepTime,omitempty"`
+	IncludeVariables bool          `json:"includeVariables,omitempty" yaml:"includeVariables,omitempty"`
+	Placement        LinkPlacement `json:"placement,omitempty" yaml:"placement,omitempty"`
+}
+
+// LinkPlacement says where a link is drawn.
+// header is the panel or dashboard menu. data is a panel anchor: a category, a series, or a field.
+type LinkPlacement string
+
+const (
+	LinkPlacementHeader LinkPlacement = "header"
+	LinkPlacementData   LinkPlacement = "data"
+)
+
+var linkPlacementMap = map[LinkPlacement]bool{
+	LinkPlacementHeader: true,
+	LinkPlacementData:   true,
+}
+
+func (p *LinkPlacement) UnmarshalJSON(data []byte) error {
+	var tmp LinkPlacement
+	type plain LinkPlacement
+	if err := json.Unmarshal(data, (*plain)(&tmp)); err != nil {
+		return err
+	}
+	if err := (&tmp).validate(); err != nil {
+		return err
+	}
+	*p = tmp
+	return nil
+}
+
+func (p *LinkPlacement) UnmarshalYAML(unmarshal func(any) error) error {
+	var tmp LinkPlacement
+	type plain LinkPlacement
+	if err := unmarshal((*plain)(&tmp)); err != nil {
+		return err
+	}
+	if err := (&tmp).validate(); err != nil {
+		return err
+	}
+	*p = tmp
+	return nil
+}
+
+func (p *LinkPlacement) validate() error {
+	if _, ok := linkPlacementMap[*p]; !ok {
+		return fmt.Errorf("unknown link.placement %q used", *p)
+	}
+	return nil
 }
 
 func (l *Link) UnmarshalJSON(data []byte) error {

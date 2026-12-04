@@ -9,4 +9,17 @@ package dashboard
 // When Tags is set, URL must be empty, every tag must be non-empty, and Name is required.
 // KeepTime, IncludeVariables and TargetBlank apply to both.
 // RenderVariables only interpolates $var inside a URL, so a tag menu cannot set it.
+// Placement chooses the header menu or a data anchor.
+// Omitted means the header menu. An explicit empty string is invalid.
 #Link: _
+
+// LinkPlacement says where a link is drawn.
+// header is the panel or dashboard menu. data is a panel anchor: a category, a series, or a field.
+#LinkPlacement: _ // #enumLinkPlacement
+
+#enumLinkPlacement:
+	#LinkPlacementHeader |
+	#LinkPlacementData
+
+#LinkPlacementHeader: #LinkPlacement & "header"
+#LinkPlacementData:   #LinkPlacement & "data"

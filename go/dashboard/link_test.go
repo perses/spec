@@ -102,6 +102,36 @@ func TestUnmarshalLink(t *testing.T) {
 			yaml:    "{name: Traffic, tags: [traffic], renderVariables: true}",
 			wantErr: "renderVariables is only valid on a URL link",
 		},
+		{
+			name: "header placement",
+			json: `{"name":"Docs","url":"https://perses.dev","placement":"header"}`,
+			yaml: "{name: Docs, url: https://perses.dev, placement: header}",
+			want: Link{Name: "Docs", URL: "https://perses.dev", Placement: LinkPlacementHeader},
+		},
+		{
+			name: "data placement",
+			json: `{"url":"https://perses.dev?var-job=${job}","placement":"data"}`,
+			yaml: "{url: 'https://perses.dev?var-job=${job}', placement: data}",
+			want: Link{URL: "https://perses.dev?var-job=${job}", Placement: LinkPlacementData},
+		},
+		{
+			name: "data tag placement",
+			json: `{"name":"Traffic","tags":["traffic"],"placement":"data"}`,
+			yaml: "{name: Traffic, tags: [traffic], placement: data}",
+			want: Link{Name: "Traffic", Tags: []string{"traffic"}, Placement: LinkPlacementData},
+		},
+		{
+			name:    "unknown placement",
+			json:    `{"url":"https://perses.dev","placement":"panel"}`,
+			yaml:    "{url: https://perses.dev, placement: panel}",
+			wantErr: `unknown link.placement "panel" used`,
+		},
+		{
+			name:    "empty placement",
+			json:    `{"url":"https://perses.dev","placement":""}`,
+			yaml:    `{url: https://perses.dev, placement: ""}`,
+			wantErr: `unknown link.placement "" used`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -148,7 +178,10 @@ func TestUnmarshalPanelLink(t *testing.T) {
 	      "kind": "Panel",
 	      "spec": {
 	        "plugin": {"kind": "TimeSeriesChart", "spec": {}},
-	        "links": [{"name":" Detail ","url":"  ","tags":[" traffic "],"keepTime":true}]
+	        "links": [
+	          {"name":" Detail ","url":"  ","tags":[" traffic "],"keepTime":true},
+	          {"url":"https://perses.dev","placement":"data"}
+	        ]
 	      }
 	    }
 	  }
@@ -156,6 +189,7 @@ func TestUnmarshalPanelLink(t *testing.T) {
 	var spec Spec
 	require.NoError(t, json.Unmarshal([]byte(raw), &spec))
 	assert.Equal(t, Link{Name: "Detail", Tags: []string{"traffic"}, KeepTime: true}, spec.Panels["cpu"].Spec.Links[0])
+	assert.Equal(t, Link{URL: "https://perses.dev", Placement: LinkPlacementData}, spec.Panels["cpu"].Spec.Links[1])
 
 	err := json.Unmarshal([]byte(`{
 	  "duration": "1h",
