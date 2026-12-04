@@ -15,7 +15,7 @@ interface LinkBase {
   tooltip?: string;
   /** Copy the current time range. Applies to a URL and to a tag menu. */
   keepTime?: boolean;
-  /** Copy variables. A URL receives every current variable. A tag menu receives those the destination declares. */
+  /** Copy every current variable. A name the destination does not declare is ignored. */
   includeVariables?: boolean;
 }
 

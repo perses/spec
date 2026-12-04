@@ -38,7 +38,7 @@ import "strings"
 	renderVariables?: bool   @go(RenderVariables)
 	targetBlank?:     bool   @go(TargetBlank)
 	tags?: null | ([...!~#blank] & list.MaxItems(#maxTags)) @go(Tags,[]string)
-	// Both kinds. A URL copies every current variable. A tag menu copies variables the destination declares.
+	// Both kinds copy every current variable. A name the destination does not declare is ignored.
 	keepTime?:         bool @go(KeepTime)
 	includeVariables?: bool @go(IncludeVariables)
 	if tags != _|_ if tags != null if len(tags) > 0 {
