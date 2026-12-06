@@ -39,10 +39,10 @@ import (
 	panels: {
 		[string]: #Panel @go(Panels)
 	}
-	layouts: [...#Layout] @go(Layouts,[]Layout)
-	duration:         common.#DurationString | *"1h" @go(Duration)
-	refreshInterval?: common.#DurationString         @go(RefreshInterval)
-	timezone?:        string                         @go(Timezone)
+	layouts:          [...#GridLayout] | [#TabsLayout] @go(Layouts,[]Layout)
+	duration:         common.#DurationString | *"1h"   @go(Duration)
+	refreshInterval?: common.#DurationString           @go(RefreshInterval)
+	timezone?:        string                           @go(Timezone)
 	// data binds a panel anchor. A dashboard link stays in the header menu.
 	links?: [...(#Link) & {placement?: "header"}] @go(Links,[]Link)
 }

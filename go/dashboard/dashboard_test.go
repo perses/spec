@@ -77,6 +77,43 @@ func TestUnmarshalSpec(t *testing.T) {
 			yaml:    "{panels: {}, layouts: [{kind: Grid, spec: {items: [{x: 0, y: 0, width: 1, height: 1}]}}]}",
 			wantErr: "layout.spec.items[0].content cannot be empty",
 		},
+		{
+			name: "tabs layout as the only layout",
+			json: `{"panels":{},"layouts":[{"kind":"Tabs","spec":{"tabs":[{"name":"overview","layouts":[]}]}}]}`,
+			yaml: "{panels: {}, layouts: [{kind: Tabs, spec: {tabs: [{name: overview, layouts: []}]}}]}",
+			want: Spec{
+				Panels: map[string]*Panel{},
+				Layouts: []Layout{
+					{Kind: KindTabLayout, Spec: &TabLayoutSpec{Tabs: []TabItem{{Name: "overview", Layouts: []Layout{}}}}},
+				},
+				Duration: "1h",
+			},
+		},
+		{
+			name: "several grid layouts",
+			json: `{"panels":{},"layouts":[{"kind":"Grid","spec":{"items":[]}},{"kind":"Grid","spec":{"items":[]}}]}`,
+			yaml: "{panels: {}, layouts: [{kind: Grid, spec: {items: []}}, {kind: Grid, spec: {items: []}}]}",
+			want: Spec{
+				Panels: map[string]*Panel{},
+				Layouts: []Layout{
+					{Kind: KindGridLayout, Spec: &GridLayoutSpec{Items: []GridItem{}}},
+					{Kind: KindGridLayout, Spec: &GridLayoutSpec{Items: []GridItem{}}},
+				},
+				Duration: "1h",
+			},
+		},
+		{
+			name:    "tabs layout mixed with a grid layout",
+			json:    `{"panels":{},"layouts":[{"kind":"Grid","spec":{"items":[]}},{"kind":"Tabs","spec":{"tabs":[{"name":"overview","layouts":[]}]}}]}`,
+			yaml:    "{panels: {}, layouts: [{kind: Grid, spec: {items: []}}, {kind: Tabs, spec: {tabs: [{name: overview, layouts: []}]}}]}",
+			wantErr: "layouts[1]: a Tabs layout must be the only layout of the dashboard",
+		},
+		{
+			name:    "two tabs layouts",
+			json:    `{"panels":{},"layouts":[{"kind":"Tabs","spec":{"tabs":[{"name":"a","layouts":[]}]}},{"kind":"Tabs","spec":{"tabs":[{"name":"b","layouts":[]}]}}]}`,
+			yaml:    "{panels: {}, layouts: [{kind: Tabs, spec: {tabs: [{name: a, layouts: []}]}}, {kind: Tabs, spec: {tabs: [{name: b, layouts: []}]}}]}",
+			wantErr: "layouts[0]: a Tabs layout must be the only layout of the dashboard",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

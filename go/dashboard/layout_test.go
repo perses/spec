@@ -279,33 +279,37 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 			},
 		},
 		{
-			title: "basic tabs layout",
+			title: "tabs layout with panel groups",
 			jason: `
 {
   "kind": "Tabs",
   "spec": {
     "tabs": [
       {
-        "name": "Overview",
-        "items": [
+        "name": "overview",
+        "display": { "name": "Overview" },
+        "layouts": [
           {
-            "x": 0,
-            "y": 0,
-            "width": 6,
-            "height": 4,
-            "content": { "$ref": "#/panels/cpuUsage" }
+            "kind": "Grid",
+            "spec": {
+              "display": { "title": "CPU" },
+              "items": [
+                { "x": 0, "y": 0, "width": 6, "height": 4, "content": { "$ref": "#/panels/cpuUsage" } }
+              ]
+            }
           }
         ]
       },
       {
-        "name": "Details",
-        "items": [
+        "name": "details",
+        "layouts": [
           {
-            "x": 0,
-            "y": 0,
-            "width": 12,
-            "height": 6,
-            "content": { "$ref": "#/panels/memoryUsage" }
+            "kind": "Grid",
+            "spec": {
+              "items": [
+                { "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/panels/memoryUsage" } }
+              ]
+            }
           }
         ]
       }
@@ -318,31 +322,47 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 				Spec: &TabLayoutSpec{
 					Tabs: []TabItem{
 						{
-							Name: "Overview",
-							Items: []GridItem{
+							Name:    "overview",
+							Display: &common.Display{Name: "Overview"},
+							Layouts: []Layout{
 								{
-									X:      0,
-									Y:      0,
-									Width:  6,
-									Height: 4,
-									Content: &common.JSONRef{
-										Ref:  "#/panels/cpuUsage",
-										Path: []string{"panels", "cpuUsage"},
+									Kind: KindGridLayout,
+									Spec: &GridLayoutSpec{
+										Display: &GridLayoutDisplay{Title: "CPU"},
+										Items: []GridItem{
+											{
+												X:      0,
+												Y:      0,
+												Width:  6,
+												Height: 4,
+												Content: &common.JSONRef{
+													Ref:  "#/panels/cpuUsage",
+													Path: []string{"panels", "cpuUsage"},
+												},
+											},
+										},
 									},
 								},
 							},
 						},
 						{
-							Name: "Details",
-							Items: []GridItem{
+							Name: "details",
+							Layouts: []Layout{
 								{
-									X:      0,
-									Y:      0,
-									Width:  12,
-									Height: 6,
-									Content: &common.JSONRef{
-										Ref:  "#/panels/memoryUsage",
-										Path: []string{"panels", "memoryUsage"},
+									Kind: KindGridLayout,
+									Spec: &GridLayoutSpec{
+										Items: []GridItem{
+											{
+												X:      0,
+												Y:      0,
+												Width:  12,
+												Height: 6,
+												Content: &common.JSONRef{
+													Ref:  "#/panels/memoryUsage",
+													Path: []string{"panels", "memoryUsage"},
+												},
+											},
+										},
 									},
 								},
 							},
@@ -352,76 +372,14 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 			},
 		},
 		{
-			title: "tabs layout with display and collapse",
-			jason: `
-{
-  "kind": "Tabs",
-  "spec": {
-    "display": {
-      "title": "My Tab Group",
-      "collapse": {
-        "open": true
-      }
-    },
-    "tabs": [
-      {
-        "name": "Tab One",
-        "items": [
-          {
-            "x": 0,
-            "y": 0,
-            "width": 6,
-            "height": 4,
-            "content": { "$ref": "#/panels/panel1" }
-          }
-        ]
-      }
-    ]
-  }
-}
-`,
-			result: Layout{
-				Kind: KindTabLayout,
-				Spec: &TabLayoutSpec{
-					Display: &TabLayoutDisplay{
-						Title:    "My Tab Group",
-						Collapse: &GridLayoutCollapse{Open: true},
-					},
-					Tabs: []TabItem{
-						{
-							Name: "Tab One",
-							Items: []GridItem{
-								{
-									X:      0,
-									Y:      0,
-									Width:  6,
-									Height: 4,
-									Content: &common.JSONRef{
-										Ref:  "#/panels/panel1",
-										Path: []string{"panels", "panel1"},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			title: "tabs layout with defaultTab",
+			title: "tabs layout with empty tabs and defaultTab",
 			jason: `
 {
   "kind": "Tabs",
   "spec": {
     "tabs": [
-      {
-        "name": "First",
-        "items": []
-      },
-      {
-        "name": "Second",
-        "items": []
-      }
+      { "name": "first", "layouts": [] },
+      { "name": "second", "layouts": [] }
     ],
     "defaultTab": 1
   }
@@ -432,12 +390,12 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 				Spec: &TabLayoutSpec{
 					Tabs: []TabItem{
 						{
-							Name:  "First",
-							Items: []GridItem{},
+							Name:    "first",
+							Layouts: []Layout{},
 						},
 						{
-							Name:  "Second",
-							Items: []GridItem{},
+							Name:    "second",
+							Layouts: []Layout{},
 						},
 					},
 					DefaultTab: 1,
@@ -588,29 +546,49 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 			errorMsg: "layout.spec.items[0].content cannot be empty",
 		},
 		{
-			title:    "tab item without content",
-			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "t", "items": [{"x": 0, "y": 0, "width": 1, "height": 1}]}]}}`,
-			errorMsg: "layout.spec.tabs[0].items[0].content cannot be empty",
+			title:    "nested tabs layout inside a tab",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "outer", "layouts": [{"kind": "Tabs", "spec": {"tabs": [{"name": "inner", "layouts": []}]}}]}]}}`,
+			errorMsg: "layout.spec.tabs[0].layouts[0]: only Grid layouts are allowed inside a tab, got \"Tabs\"",
 		},
 		{
-			title: "tab item with null content in a later tab",
-			jason: `
-			{
-			  "kind": "Tabs",
-			  "spec": {
-				"tabs": [
-				  { "name": "first", "items": [] },
-				  {
-					"name": "second",
-					"items": [
-					  { "x": 0, "y": 0, "width": 1, "height": 1, "content": { "$ref": "#/panels/p1" } },
-					  { "x": 1, "y": 0, "width": 1, "height": 1, "content": null }
-					]
-				  }
-				]
-			  }
-			}`,
-			errorMsg: "layout.spec.tabs[1].items[1].content cannot be empty",
+			title:    "grid item with null content in a later tab",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "first", "layouts": []}, {"name": "second", "layouts": [{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 1, "height": 1, "content": {"$ref": "#/panels/p1"}}, {"x": 1, "y": 0, "width": 1, "height": 1, "content": null}]}}]}]}}`,
+			errorMsg: "layout.spec.tabs[1].layouts[0]: layout.spec.items[1].content cannot be empty",
+		},
+		{
+			title:    "empty tabs list",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": []}}`,
+			errorMsg: "layout.spec.tabs cannot be empty",
+		},
+		{
+			title:    "missing tabs list",
+			jason:    `{"kind": "Tabs", "spec": {}}`,
+			errorMsg: "layout.spec.tabs cannot be empty",
+		},
+		{
+			title:    "invalid tab name",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "CPU & Memory", "layouts": []}]}}`,
+			errorMsg: "layout.spec.tabs[0].name: \"CPU & Memory\" is not a correct name",
+		},
+		{
+			title:    "empty tab name",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "", "layouts": []}]}}`,
+			errorMsg: "layout.spec.tabs[0].name: name cannot be empty",
+		},
+		{
+			title:    "duplicate tab names",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "overview", "layouts": []}, {"name": "overview", "layouts": []}]}}`,
+			errorMsg: "layout.spec.tabs[1].name \"overview\" is already used by layout.spec.tabs[0]",
+		},
+		{
+			title:    "defaultTab out of range",
+			jason:    `{"kind": "Tabs", "spec": {"defaultTab": 2, "tabs": [{"name": "a", "layouts": []}, {"name": "b", "layouts": []}]}}`,
+			errorMsg: "layout.spec.defaultTab must be between 0 and 1, got 2",
+		},
+		{
+			title:    "negative defaultTab",
+			jason:    `{"kind": "Tabs", "spec": {"defaultTab": -1, "tabs": [{"name": "a", "layouts": []}]}}`,
+			errorMsg: "layout.spec.defaultTab must be between 0 and 0, got -1",
 		},
 	}
 	for _, test := range errorTestSuite {
@@ -773,58 +751,84 @@ spec:
 			},
 		},
 		{
-			title: "basic tabs layout",
+			title: "tabs layout with panel groups",
 			yamele: `
 kind: "Tabs"
 spec:
   tabs:
-  - name: "Overview"
-    items:
-    - x: 0
-      y: 0
-      width: 6
-      height: 4
-      content:
-        $ref: "#/panels/cpuUsage"
-  - name: "Details"
-    items:
-    - x: 0
-      y: 0
-      width: 12
-      height: 6
-      content:
-        $ref: "#/panels/memoryUsage"
+  - name: "overview"
+    display:
+      name: "Overview"
+    layouts:
+    - kind: "Grid"
+      spec:
+        display:
+          title: "CPU"
+        items:
+        - x: 0
+          y: 0
+          width: 6
+          height: 4
+          content:
+            $ref: "#/panels/cpuUsage"
+  - name: "details"
+    layouts:
+    - kind: "Grid"
+      spec:
+        items:
+        - x: 0
+          y: 0
+          width: 12
+          height: 6
+          content:
+            $ref: "#/panels/memoryUsage"
 `,
 			result: Layout{
 				Kind: KindTabLayout,
 				Spec: &TabLayoutSpec{
 					Tabs: []TabItem{
 						{
-							Name: "Overview",
-							Items: []GridItem{
+							Name:    "overview",
+							Display: &common.Display{Name: "Overview"},
+							Layouts: []Layout{
 								{
-									X:      0,
-									Y:      0,
-									Width:  6,
-									Height: 4,
-									Content: &common.JSONRef{
-										Ref:  "#/panels/cpuUsage",
-										Path: []string{"panels", "cpuUsage"},
+									Kind: KindGridLayout,
+									Spec: &GridLayoutSpec{
+										Display: &GridLayoutDisplay{Title: "CPU"},
+										Items: []GridItem{
+											{
+												X:      0,
+												Y:      0,
+												Width:  6,
+												Height: 4,
+												Content: &common.JSONRef{
+													Ref:  "#/panels/cpuUsage",
+													Path: []string{"panels", "cpuUsage"},
+												},
+											},
+										},
 									},
 								},
 							},
 						},
 						{
-							Name: "Details",
-							Items: []GridItem{
+							Name: "details",
+							Layouts: []Layout{
 								{
-									X:      0,
-									Y:      0,
-									Width:  12,
-									Height: 6,
-									Content: &common.JSONRef{
-										Ref:  "#/panels/memoryUsage",
-										Path: []string{"panels", "memoryUsage"},
+									Kind: KindGridLayout,
+									Spec: &GridLayoutSpec{
+										Items: []GridItem{
+											{
+												X:      0,
+												Y:      0,
+												Width:  12,
+												Height: 6,
+												Content: &common.JSONRef{
+													Ref:  "#/panels/memoryUsage",
+													Path: []string{"panels", "memoryUsage"},
+												},
+											},
+										},
 									},
 								},
 							},
@@ -834,61 +838,15 @@ spec:
 			},
 		},
 		{
-			title: "tabs layout with display and collapse",
-			yamele: `
-kind: "Tabs"
-spec:
-  display:
-    title: "My Tab Group"
-    collapse:
-      open: true
-  tabs:
-  - name: "Tab One"
-    items:
-    - x: 0
-      y: 0
-      width: 6
-      height: 4
-      content:
-        $ref: "#/panels/panel1"
-`,
-			result: Layout{
-				Kind: KindTabLayout,
-				Spec: &TabLayoutSpec{
-					Display: &TabLayoutDisplay{
-						Title:    "My Tab Group",
-						Collapse: &GridLayoutCollapse{Open: true},
-					},
-					Tabs: []TabItem{
-						{
-							Name: "Tab One",
-							Items: []GridItem{
-								{
-									X:      0,
-									Y:      0,
-									Width:  6,
-									Height: 4,
-									Content: &common.JSONRef{
-										Ref:  "#/panels/panel1",
-										Path: []string{"panels", "panel1"},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			title: "tabs layout with defaultTab",
+			title: "tabs layout with empty tabs and defaultTab",
 			yamele: `
 kind: "Tabs"
 spec:
   tabs:
-  - name: "First"
-    items: []
-  - name: "Second"
-    items: []
+  - name: "first"
+    layouts: []
+  - name: "second"
+    layouts: []
   defaultTab: 1
 `,
 			result: Layout{
@@ -896,12 +854,12 @@ spec:
 				Spec: &TabLayoutSpec{
 					Tabs: []TabItem{
 						{
-							Name:  "First",
-							Items: []GridItem{},
+							Name:    "first",
+							Layouts: []Layout{},
 						},
 						{
-							Name:  "Second",
-							Items: []GridItem{},
+							Name:    "second",
+							Layouts: []Layout{},
 						},
 					},
 					DefaultTab: 1,
@@ -1064,43 +1022,125 @@ spec:
 			errorMsg: "layout.spec.items[0].content cannot be empty",
 		},
 		{
-			title: "tab item without content",
+			title: "nested tabs layout inside a tab",
 			yamele: `
 kind: "Tabs"
 spec:
   tabs:
-  - name: "t"
-    items:
-    - x: 0
-      y: 0
-      width: 1
-      height: 1
+  - name: "outer"
+    layouts:
+    - kind: "Tabs"
+      spec:
+        tabs:
+        - name: "inner"
+          layouts: []
 `,
-			errorMsg: "layout.spec.tabs[0].items[0].content cannot be empty",
+			errorMsg: "layout.spec.tabs[0].layouts[0]: only Grid layouts are allowed inside a tab, got \"Tabs\"",
 		},
 		{
-			title: "tab item with null content in a later tab",
+			title: "grid item with null content in a later tab",
 			yamele: `
 kind: "Tabs"
 spec:
   tabs:
   - name: "first"
-    items: []
+    layouts: []
   - name: "second"
-    items:
-    - x: 0
-      y: 0
-      width: 1
-      height: 1
-      content:
-        $ref: "#/panels/p1"
-    - x: 1
-      y: 0
-      width: 1
-      height: 1
-      content: null
+    layouts:
+    - kind: "Grid"
+      spec:
+        items:
+        - x: 0
+          y: 0
+          width: 1
+          height: 1
+          content:
+            $ref: "#/panels/p1"
+        - x: 1
+          y: 0
+          width: 1
+          height: 1
+          content: null
 `,
-			errorMsg: "layout.spec.tabs[1].items[1].content cannot be empty",
+			errorMsg: "layout.spec.tabs[1].layouts[0]: layout.spec.items[1].content cannot be empty",
+		},
+		{
+			title: "empty tabs list",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs: []
+`,
+			errorMsg: "layout.spec.tabs cannot be empty",
+		},
+		{
+			title: "missing tabs list",
+			yamele: `
+kind: "Tabs"
+spec: {}
+`,
+			errorMsg: "layout.spec.tabs cannot be empty",
+		},
+		{
+			title: "invalid tab name",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs:
+  - name: "CPU & Memory"
+    layouts: []
+`,
+			errorMsg: "layout.spec.tabs[0].name: \"CPU & Memory\" is not a correct name",
+		},
+		{
+			title: "empty tab name",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs:
+  - name: ""
+    layouts: []
+`,
+			errorMsg: "layout.spec.tabs[0].name: name cannot be empty",
+		},
+		{
+			title: "duplicate tab names",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs:
+  - name: "overview"
+    layouts: []
+  - name: "overview"
+    layouts: []
+`,
+			errorMsg: "layout.spec.tabs[1].name \"overview\" is already used by layout.spec.tabs[0]",
+		},
+		{
+			title: "defaultTab out of range",
+			yamele: `
+kind: "Tabs"
+spec:
+  defaultTab: 2
+  tabs:
+  - name: "a"
+    layouts: []
+  - name: "b"
+    layouts: []
+`,
+			errorMsg: "layout.spec.defaultTab must be between 0 and 1, got 2",
+		},
+		{
+			title: "negative defaultTab",
+			yamele: `
+kind: "Tabs"
+spec:
+  defaultTab: -1
+  tabs:
+  - name: "a"
+    layouts: []
+`,
+			errorMsg: "layout.spec.defaultTab must be between 0 and 0, got -1",
 		},
 	}
 	for _, test := range errorTestSuite {

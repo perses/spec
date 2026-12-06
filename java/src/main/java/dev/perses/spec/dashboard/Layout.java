@@ -15,6 +15,7 @@ package dev.perses.spec.dashboard;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dev.perses.spec.common.Display;
 import dev.perses.spec.common.JSONRef;
 
 import java.util.List;
@@ -104,23 +105,27 @@ public class Layout {
         public String repeatVariable;
     }
 
+    /**
+     * A tab of a Tabs layout, holding the panel groups (Grid layouts) displayed when the tab is selected.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class TabItem {
+        /** Stable identifier of the tab (used in URLs), unique within the Tabs layout. */
         @JsonProperty(value = "name", required = true)
         public String name;
-        @JsonProperty(value = "items", required = true)
-        public List<GridItem> items;
-    }
-
-    public static class TabLayoutDisplay {
-        @JsonProperty("title")
-        public String title;
-        @JsonProperty("collapse")
-        public GridLayoutCollapse collapse;
-    }
-
-    public static class TabLayoutSpec {
+        /** Label (and optional description) shown in the tab bar. The name is used when not set. */
         @JsonProperty("display")
-        public TabLayoutDisplay display;
+        public Display display;
+        /** The panel groups of this tab. Only layouts of kind Grid are allowed. */
+        @JsonProperty(value = "layouts", required = true)
+        public List<Layout> layouts;
+    }
+
+    /**
+     * Organizes the panel groups of a dashboard into tabs. A Tabs layout must be the only layout of a dashboard.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class TabLayoutSpec {
         @JsonProperty(value = "tabs", required = true)
         public List<TabItem> tabs;
         @JsonProperty("defaultTab")

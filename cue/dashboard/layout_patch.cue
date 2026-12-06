@@ -21,7 +21,11 @@
 
 package dashboard
 
-import "github.com/perses/spec/cue/common"
+import (
+	"strings"
+
+	"github.com/perses/spec/cue/common"
+)
 
 #LayoutKind: #enumLayoutKind
 
@@ -33,7 +37,30 @@ import "github.com/perses/spec/cue/common"
 
 #LayoutSpec: #GridLayoutSpec | #TabLayoutSpec
 
-#Layout: {
-	kind: #LayoutKind @go(Kind)
-	spec: #LayoutSpec @go(Spec)
+#GridLayout: {
+	kind: "Grid"          @go(Kind)
+	spec: #GridLayoutSpec @go(Spec)
+}
+
+#TabsLayout: {
+	kind: "Tabs"         @go(Kind)
+	spec: #TabLayoutSpec @go(Spec)
+}
+
+#Layout: #GridLayout | #TabsLayout
+
+// Same rules as common.ValidateID on the Go side.
+#TabName: =~"^[a-zA-Z0-9_.-]+$" & !~"\\.\\." & !~"^\\." & !~"\\.$" & strings.MaxRunes(75)
+
+#TabItem: {
+	name:    #TabName
+	layouts: [...#GridLayout]
+}
+
+#TabLayoutSpec: {
+	// At least one tab.
+	tabs:        [#TabItem, ...#TabItem]
+	defaultTab?: int & >=0 & <len(tabs)
+	// Tab names must be unique: two tabs with the same name map the same field to different indexes.
+	_uniqueTabNames: {for i, tab in tabs {(tab.name): i}}
 }

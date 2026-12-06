@@ -47,6 +47,30 @@ public class SpecUnmarshalTest {
         Layout layout = d.layouts.get(0);
         assertEquals(Layout.LayoutKind.Tabs, layout.kind);
         assertNotNull(layout.spec);
+
+        Layout.TabLayoutSpec tabsSpec = mapper.convertValue(layout.spec, Layout.TabLayoutSpec.class);
+        assertEquals(Integer.valueOf(0), tabsSpec.defaultTab);
+        assertEquals(2, tabsSpec.tabs.size());
+
+        Layout.TabItem overview = tabsSpec.tabs.get(0);
+        assertEquals("overview", overview.name);
+        assertEquals("Overview", overview.display.name);
+        assertEquals(1, overview.layouts.size());
+        assertEquals(Layout.LayoutKind.Grid, overview.layouts.get(0).kind);
+        Layout.GridLayoutSpec cpuGroup = mapper.convertValue(overview.layouts.get(0).spec, Layout.GridLayoutSpec.class);
+        assertEquals("CPU", cpuGroup.display.title);
+        assertEquals("#/spec/panels/cpu", cpuGroup.items.get(0).content.ref);
+
+        Layout.TabItem details = tabsSpec.tabs.get(1);
+        assertEquals("details", details.name);
+        assertNull(details.display);
+        assertTrue(details.layouts.isEmpty());
+
+        // Round trip: serializing the parsed dashboard and parsing it again keeps the tabs unchanged.
+        Spec roundTripped = mapper.readValue(mapper.writeValueAsString(d), Spec.class);
+        assertEquals(
+                mapper.readTree(json).get("layouts"),
+                mapper.readTree(mapper.writeValueAsString(roundTripped)).get("layouts"));
     }
 
     @Test

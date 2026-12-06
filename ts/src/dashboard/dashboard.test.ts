@@ -206,6 +206,72 @@ describe('DashboardSpec JSON representation', () => {
     expect(spec.timezone).toBeUndefined();
     expect(spec.links).toBeUndefined();
   });
+
+  it('unmarshals and round-trips a dashboard organized in tabs', () => {
+    const tabsJSON = `{
+      "duration": "1h",
+      "variables": [],
+      "panels": {},
+      "layouts": [
+        {
+          "kind": "Tabs",
+          "spec": {
+            "defaultTab": 1,
+            "tabs": [
+              {
+                "name": "overview",
+                "display": { "name": "Overview" },
+                "layouts": [
+                  {
+                    "kind": "Grid",
+                    "spec": {
+                      "display": { "title": "CPU" },
+                      "items": [{ "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/cpuUsage" } }]
+                    }
+                  }
+                ]
+              },
+              { "name": "details", "layouts": [] }
+            ]
+          }
+        }
+      ]
+    }`;
+
+    const expectedTabsSpec: DashboardSpec = {
+      duration: '1h',
+      variables: [],
+      panels: {},
+      layouts: [
+        {
+          kind: 'Tabs',
+          spec: {
+            defaultTab: 1,
+            tabs: [
+              {
+                name: 'overview',
+                display: { name: 'Overview' },
+                layouts: [
+                  {
+                    kind: 'Grid',
+                    spec: {
+                      display: { title: 'CPU' },
+                      items: [{ x: 0, y: 0, width: 12, height: 6, content: { $ref: '#/spec/panels/cpuUsage' } }],
+                    },
+                  },
+                ],
+              },
+              { name: 'details', layouts: [] },
+            ],
+          },
+        },
+      ],
+    };
+
+    const spec = JSON.parse(tabsJSON) as DashboardSpec;
+    expect(spec).toEqual(expectedTabsSpec);
+    expect(JSON.parse(JSON.stringify(spec))).toEqual(JSON.parse(tabsJSON));
+  });
 });
 
 describe('DashboardSelector JSON representation', () => {
