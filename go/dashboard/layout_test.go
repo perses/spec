@@ -324,10 +324,10 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 						{
 							Name:    "overview",
 							Display: &common.Display{Name: "Overview"},
-							Layouts: []Layout{
+							Layouts: []GridLayout{
 								{
 									Kind: KindGridLayout,
-									Spec: &GridLayoutSpec{
+									Spec: GridLayoutSpec{
 										Display: &GridLayoutDisplay{Title: "CPU"},
 										Items: []GridItem{
 											{
@@ -347,10 +347,10 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 						},
 						{
 							Name: "details",
-							Layouts: []Layout{
+							Layouts: []GridLayout{
 								{
 									Kind: KindGridLayout,
-									Spec: &GridLayoutSpec{
+									Spec: GridLayoutSpec{
 										Items: []GridItem{
 											{
 												X:      0,
@@ -391,11 +391,11 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 					Tabs: []TabItem{
 						{
 							Name:    "first",
-							Layouts: []Layout{},
+							Layouts: []GridLayout{},
 						},
 						{
 							Name:    "second",
-							Layouts: []Layout{},
+							Layouts: []GridLayout{},
 						},
 					},
 					DefaultTab: "second",
@@ -548,7 +548,7 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 		{
 			title:    "nested tabs layout inside a tab",
 			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "outer", "layouts": [{"kind": "Tabs", "spec": {"tabs": [{"name": "inner", "layouts": []}]}}]}]}}`,
-			errorMsg: "layout.spec.tabs[0].layouts[0]: only Grid layouts are allowed inside a tab, got \"Tabs\"",
+			errorMsg: "layout.spec.tabs[0].layouts[0]: layout.kind must be \"Grid\", got \"Tabs\"",
 		},
 		{
 			title:    "grid item with null content in a later tab",
@@ -790,10 +790,10 @@ spec:
 						{
 							Name:    "overview",
 							Display: &common.Display{Name: "Overview"},
-							Layouts: []Layout{
+							Layouts: []GridLayout{
 								{
 									Kind: KindGridLayout,
-									Spec: &GridLayoutSpec{
+									Spec: GridLayoutSpec{
 										Display: &GridLayoutDisplay{Title: "CPU"},
 										Items: []GridItem{
 											{
@@ -813,10 +813,10 @@ spec:
 						},
 						{
 							Name: "details",
-							Layouts: []Layout{
+							Layouts: []GridLayout{
 								{
 									Kind: KindGridLayout,
-									Spec: &GridLayoutSpec{
+									Spec: GridLayoutSpec{
 										Items: []GridItem{
 											{
 												X:      0,
@@ -855,11 +855,11 @@ spec:
 					Tabs: []TabItem{
 						{
 							Name:    "first",
-							Layouts: []Layout{},
+							Layouts: []GridLayout{},
 						},
 						{
 							Name:    "second",
-							Layouts: []Layout{},
+							Layouts: []GridLayout{},
 						},
 					},
 					DefaultTab: "second",
@@ -1035,7 +1035,7 @@ spec:
         - name: "inner"
           layouts: []
 `,
-			errorMsg: "layout.spec.tabs[0].layouts[0]: only Grid layouts are allowed inside a tab, got \"Tabs\"",
+			errorMsg: "layout.spec.tabs[0].layouts[0]: layout.kind must be \"Grid\", got \"Tabs\"",
 		},
 		{
 			title: "grid item with null content in a later tab",
@@ -1137,6 +1137,72 @@ spec:
 			err := yaml.Unmarshal([]byte(test.yamele), &result)
 			assert.Error(t, err)
 			assert.Contains(t, err.Error(), test.errorMsg)
+		})
+	}
+}
+
+func TestGridLayout(t *testing.T) {
+	expected := GridLayout{
+		Kind: KindGridLayout,
+		Spec: GridLayoutSpec{
+			Items: []GridItem{{Width: 12, Height: 6, Content: &common.JSONRef{Ref: "#/panels/cpu", Path: []string{"panels", "cpu"}}}},
+		},
+	}
+	t.Run("unmarshal JSON", func(t *testing.T) {
+		var result GridLayout
+		assert.NoError(t, json.Unmarshal([]byte(`{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 12, "height": 6, "content": {"$ref": "#/panels/cpu"}}]}}`), &result))
+		assert.Equal(t, expected, result)
+	})
+	t.Run("unmarshal YAML", func(t *testing.T) {
+		var result GridLayout
+		assert.NoError(t, yaml.Unmarshal([]byte(`
+kind: "Grid"
+spec:
+  items:
+  - x: 0
+    y: 0
+    width: 12
+    height: 6
+    content:
+      $ref: "#/panels/cpu"
+`), &result))
+		assert.Equal(t, expected, result)
+	})
+	t.Run("marshal JSON as a Grid layout", func(t *testing.T) {
+		data, err := json.Marshal(expected)
+		assert.NoError(t, err)
+		assert.JSONEq(t, `{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 12, "height": 6, "content": {"$ref": "#/panels/cpu"}}]}}`, string(data))
+	})
+
+	errorTestSuite := []struct {
+		title    string
+		jason    string
+		errorMsg string
+	}{
+		{
+			title:    "missing kind",
+			jason:    `{"spec": {"items": []}}`,
+			errorMsg: `layout.kind must be "Grid", got ""`,
+		},
+		{
+			title:    "other kind",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": []}}`,
+			errorMsg: `layout.kind must be "Grid", got "Tabs"`,
+		},
+		{
+			title:    "grid item without content",
+			jason:    `{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 1, "height": 1}]}}`,
+			errorMsg: "layout.spec.items[0].content cannot be empty",
+		},
+	}
+	for _, test := range errorTestSuite {
+		t.Run(test.title, func(t *testing.T) {
+			var result GridLayout
+			err := json.Unmarshal([]byte(test.jason), &result)
+			assert.EqualError(t, err, test.errorMsg)
+			var yamlResult GridLayout
+			err = yaml.Unmarshal([]byte(test.jason), &yamlResult)
+			assert.EqualError(t, err, test.errorMsg)
 		})
 	}
 }

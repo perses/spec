@@ -84,7 +84,7 @@ func TestUnmarshalSpec(t *testing.T) {
 			want: Spec{
 				Panels: map[string]*Panel{},
 				Layouts: []Layout{
-					{Kind: KindTabLayout, Spec: &TabLayoutSpec{Tabs: []TabItem{{Name: "overview", Layouts: []Layout{}}}}},
+					{Kind: KindTabLayout, Spec: &TabLayoutSpec{Tabs: []TabItem{{Name: "overview", Layouts: []GridLayout{}}}}},
 				},
 				Duration: "1h",
 			},

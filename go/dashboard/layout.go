@@ -206,10 +206,47 @@ type GridLayoutSpec struct {
 	RepeatVariable string             `json:"repeatVariable,omitempty" yaml:"repeatVariable,omitempty"`
 }
 
+// GridLayout is a layout that can only be of kind Grid. It has the same JSON/YAML representation as a Layout of
+// kind Grid, and is used where no other kind of layout is allowed, such as inside a tab.
+type GridLayout struct {
+	Kind LayoutKind     `json:"kind" yaml:"kind"`
+	Spec GridLayoutSpec `json:"spec" yaml:"spec"`
+}
+
+func (g *GridLayout) UnmarshalJSON(data []byte) error {
+	type plain GridLayout
+	var tmp plain
+	if err := json.Unmarshal(data, &tmp); err != nil {
+		return err
+	}
+	return g.set(GridLayout(tmp))
+}
+
+func (g *GridLayout) UnmarshalYAML(unmarshal func(any) error) error {
+	type plain GridLayout
+	var tmp plain
+	if err := unmarshal(&tmp); err != nil {
+		return err
+	}
+	return g.set(GridLayout(tmp))
+}
+
+func (g *GridLayout) set(tmp GridLayout) error {
+	if tmp.Kind != KindGridLayout {
+		return fmt.Errorf("layout.kind must be %q, got %q", KindGridLayout, tmp.Kind)
+	}
+	if err := validateGridItems(tmp.Spec.Items, "layout.spec.items"); err != nil {
+		return err
+	}
+	*g = tmp
+	return nil
+}
+
 type TabItem struct {
 	Name    string          `json:"name" yaml:"name"`
 	Display *common.Display `json:"display,omitempty" yaml:"display,omitempty"`
-	Layouts []Layout        `json:"layouts" yaml:"layouts"`
+	// Only Grid layouts are allowed inside a tab.
+	Layouts []GridLayout `json:"layouts" yaml:"layouts"`
 }
 
 type TabLayoutSpec struct {
@@ -312,7 +349,7 @@ func unmarshalTabLayoutSpec(raw []byte, staticMarshal func(any) ([]byte, error),
 		tab := TabItem{
 			Name:    tmpTab.Name,
 			Display: tmpTab.Display,
-			Layouts: make([]Layout, 0, len(tmpTab.Layouts)),
+			Layouts: make([]GridLayout, 0, len(tmpTab.Layouts)),
 		}
 		for j, rawLayout := range tmpTab.Layouts {
 			layoutPath := fmt.Sprintf("%s.layouts[%d]", path, j)
@@ -320,12 +357,9 @@ func unmarshalTabLayoutSpec(raw []byte, staticMarshal func(any) ([]byte, error),
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", layoutPath, err)
 			}
-			var layout Layout
+			var layout GridLayout
 			if err := staticUnmarshal(data, &layout); err != nil {
 				return nil, fmt.Errorf("%s: %w", layoutPath, err)
-			}
-			if layout.Kind != KindGridLayout {
-				return nil, fmt.Errorf("%s: only Grid layouts are allowed inside a tab, got %q", layoutPath, layout.Kind)
 			}
 			tab.Layouts = append(tab.Layouts, layout)
 		}
