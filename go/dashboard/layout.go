@@ -214,8 +214,8 @@ type TabItem struct {
 
 type TabLayoutSpec struct {
 	Tabs []TabItem `json:"tabs" yaml:"tabs"`
-	// Zero-based index of the tab to show by default. Defaults to 0.
-	DefaultTab int `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
+	// Name of the tab to show by default. Defaults to the first tab.
+	DefaultTab string `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
 }
 
 type LayoutSpec any
@@ -286,7 +286,7 @@ func unmarshalTabLayoutSpec(raw []byte, staticMarshal func(any) ([]byte, error),
 	}
 	type tmpTabLayoutSpec struct {
 		Tabs       []tmpTabItem `json:"tabs" yaml:"tabs"`
-		DefaultTab int          `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
+		DefaultTab string       `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
 	}
 	var tmp tmpTabLayoutSpec
 	if err := staticUnmarshal(raw, &tmp); err != nil {
@@ -294,9 +294,6 @@ func unmarshalTabLayoutSpec(raw []byte, staticMarshal func(any) ([]byte, error),
 	}
 	if len(tmp.Tabs) == 0 {
 		return nil, fmt.Errorf("layout.spec.tabs cannot be empty")
-	}
-	if tmp.DefaultTab < 0 || tmp.DefaultTab >= len(tmp.Tabs) {
-		return nil, fmt.Errorf("layout.spec.defaultTab must be between 0 and %d, got %d", len(tmp.Tabs)-1, tmp.DefaultTab)
 	}
 	spec := &TabLayoutSpec{
 		Tabs:       make([]TabItem, 0, len(tmp.Tabs)),
@@ -333,6 +330,9 @@ func unmarshalTabLayoutSpec(raw []byte, staticMarshal func(any) ([]byte, error),
 			tab.Layouts = append(tab.Layouts, layout)
 		}
 		spec.Tabs = append(spec.Tabs, tab)
+	}
+	if _, ok := tabIndexByName[tmp.DefaultTab]; len(tmp.DefaultTab) > 0 && !ok {
+		return nil, fmt.Errorf("layout.spec.defaultTab %q does not match the name of any tab", tmp.DefaultTab)
 	}
 	return spec, nil
 }

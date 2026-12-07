@@ -128,8 +128,11 @@ public class Layout {
     public static class TabLayoutSpec {
         @JsonProperty(value = "tabs", required = true)
         public List<TabItem> tabs;
+        /**
+         * Name of the tab to show by default. Defaults to the first tab.
+         */
         @JsonProperty("defaultTab")
-        public Integer defaultTab;
+        public String defaultTab;
     }
 
     public Layout() {

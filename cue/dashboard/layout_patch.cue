@@ -22,6 +22,7 @@
 package dashboard
 
 import (
+	"list"
 	"strings"
 
 	"github.com/perses/spec/cue/common"
@@ -60,7 +61,12 @@ import (
 #TabLayoutSpec: {
 	// At least one tab.
 	tabs:        [#TabItem, ...#TabItem]
-	defaultTab?: int & >=0 & <len(tabs)
+	// Name of the tab to show by default. Defaults to the first tab.
+	defaultTab?: #TabName
 	// Tab names must be unique: two tabs with the same name map the same field to different indexes.
 	_uniqueTabNames: {for i, tab in tabs {(tab.name): i}}
+	if defaultTab != _|_ {
+		// defaultTab must match the name of a tab.
+		_defaultTabExists: true & list.Contains([for tab in tabs {tab.name}], defaultTab)
+	}
 }

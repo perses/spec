@@ -216,7 +216,7 @@ describe('DashboardSpec JSON representation', () => {
         {
           "kind": "Tabs",
           "spec": {
-            "defaultTab": 1,
+            "defaultTab": "details",
             "tabs": [
               {
                 "name": "overview",
@@ -246,7 +246,7 @@ describe('DashboardSpec JSON representation', () => {
         {
           kind: 'Tabs',
           spec: {
-            defaultTab: 1,
+            defaultTab: 'details',
             tabs: [
               {
                 name: 'overview',

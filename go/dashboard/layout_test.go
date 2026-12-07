@@ -381,7 +381,7 @@ func TestUnmarshalJSONLayout(t *testing.T) {
       { "name": "first", "layouts": [] },
       { "name": "second", "layouts": [] }
     ],
-    "defaultTab": 1
+    "defaultTab": "second"
   }
 }
 `,
@@ -398,7 +398,7 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 							Layouts: []Layout{},
 						},
 					},
-					DefaultTab: 1,
+					DefaultTab: "second",
 				},
 			},
 		},
@@ -581,14 +581,14 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 			errorMsg: "layout.spec.tabs[1].name \"overview\" is already used by layout.spec.tabs[0]",
 		},
 		{
-			title:    "defaultTab out of range",
-			jason:    `{"kind": "Tabs", "spec": {"defaultTab": 2, "tabs": [{"name": "a", "layouts": []}, {"name": "b", "layouts": []}]}}`,
-			errorMsg: "layout.spec.defaultTab must be between 0 and 1, got 2",
+			title:    "defaultTab not matching any tab",
+			jason:    `{"kind": "Tabs", "spec": {"defaultTab": "c", "tabs": [{"name": "a", "layouts": []}, {"name": "b", "layouts": []}]}}`,
+			errorMsg: "layout.spec.defaultTab \"c\" does not match the name of any tab",
 		},
 		{
-			title:    "negative defaultTab",
-			jason:    `{"kind": "Tabs", "spec": {"defaultTab": -1, "tabs": [{"name": "a", "layouts": []}]}}`,
-			errorMsg: "layout.spec.defaultTab must be between 0 and 0, got -1",
+			title:    "defaultTab as an index",
+			jason:    `{"kind": "Tabs", "spec": {"defaultTab": 0, "tabs": [{"name": "a", "layouts": []}]}}`,
+			errorMsg: "cannot unmarshal number into Go struct field tmpTabLayoutSpec.defaultTab of type string",
 		},
 	}
 	for _, test := range errorTestSuite {
@@ -847,7 +847,7 @@ spec:
     layouts: []
   - name: "second"
     layouts: []
-  defaultTab: 1
+  defaultTab: "second"
 `,
 			result: Layout{
 				Kind: KindTabLayout,
@@ -862,7 +862,7 @@ spec:
 							Layouts: []Layout{},
 						},
 					},
-					DefaultTab: 1,
+					DefaultTab: "second",
 				},
 			},
 		},
@@ -1117,30 +1117,18 @@ spec:
 			errorMsg: "layout.spec.tabs[1].name \"overview\" is already used by layout.spec.tabs[0]",
 		},
 		{
-			title: "defaultTab out of range",
+			title: "defaultTab not matching any tab",
 			yamele: `
 kind: "Tabs"
 spec:
-  defaultTab: 2
+  defaultTab: "c"
   tabs:
   - name: "a"
     layouts: []
   - name: "b"
     layouts: []
 `,
-			errorMsg: "layout.spec.defaultTab must be between 0 and 1, got 2",
-		},
-		{
-			title: "negative defaultTab",
-			yamele: `
-kind: "Tabs"
-spec:
-  defaultTab: -1
-  tabs:
-  - name: "a"
-    layouts: []
-`,
-			errorMsg: "layout.spec.defaultTab must be between 0 and 0, got -1",
+			errorMsg: "layout.spec.defaultTab \"c\" does not match the name of any tab",
 		},
 	}
 	for _, test := range errorTestSuite {

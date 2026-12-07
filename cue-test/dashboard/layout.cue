@@ -20,7 +20,7 @@ gridLayout: #Layout & {
 tabsLayout: #Layout & {
 	kind: "Tabs"
 	spec: {
-		defaultTab: 1
+		defaultTab: "details"
 		tabs: [{
 			name: "overview"
 			display: name: "Overview"

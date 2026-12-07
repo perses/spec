@@ -49,7 +49,7 @@ public class SpecUnmarshalTest {
         assertNotNull(layout.spec);
 
         Layout.TabLayoutSpec tabsSpec = mapper.convertValue(layout.spec, Layout.TabLayoutSpec.class);
-        assertEquals(Integer.valueOf(0), tabsSpec.defaultTab);
+        assertEquals("overview", tabsSpec.defaultTab);
         assertEquals(2, tabsSpec.tabs.size());
 
         Layout.TabItem overview = tabsSpec.tabs.get(0);

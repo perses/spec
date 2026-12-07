@@ -92,8 +92,8 @@ import "github.com/perses/spec/cue/common"
 #TabLayoutSpec: {
 	tabs: [...#TabItem] @go(Tabs,[]TabItem)
 
-	// Zero-based index of the tab to show by default. Defaults to 0.
-	defaultTab?: int @go(DefaultTab)
+	// Name of the tab to show by default. Defaults to the first tab.
+	defaultTab?: string @go(DefaultTab)
 }
 
 #LayoutSpec: _
