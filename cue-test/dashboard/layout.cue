@@ -47,3 +47,10 @@ gridDashboard: #Spec & {
 	layouts:  [gridLayout, gridLayout]
 	duration: "1h"
 }
+wideGridLayout: #Layout & {
+	kind: "Grid"
+	spec: items: [
+		{x: 0, y: 0, width: 24, height: 6, content: {"$ref": "#/panels/cpu"}},
+		{x: 20, y: 6, width: 40, height: 6, content: {"$ref": "#/panels/memory"}},
+	]
+}

@@ -31,9 +31,17 @@ import (
 
 #VisibilityOperator: #enumVisibilityOperator
 
-// `cue get go` generates an optional and nullable field from the *JSONRef pointer,
-// but a grid item must always reference a panel.
-#GridItem: content!: common.#JSONRef
+#GridItem: {
+	// A grid item has a strictly positive size and a non-negative position.
+	// The number of columns of the grid is left to the implementation.
+	x:      >=0
+	y:      >=0
+	width:  >=1
+	height: >=1
+	// `cue get go` generates an optional and nullable field from the *JSONRef pointer,
+	// but a grid item must always reference a panel.
+	content!: common.#JSONRef
+}
 
 #LayoutSpec: #GridLayoutSpec | #TabLayoutSpec
 

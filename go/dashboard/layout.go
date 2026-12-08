@@ -422,10 +422,24 @@ func (d *Layout) unmarshal(unmarshal func(any) error, staticMarshal func(any) ([
 
 // validateGridItems rejects items without content: a missing or null "content" leaves a nil pointer
 // that the JSONRef unmarshaller never sees, so it has to be checked by the owner of the items.
+// It also rejects items with a non-positive size or a negative position. The number of columns of the grid is left
+// to the implementation, so the horizontal extent of an item is not bounded here.
 func validateGridItems(items []GridItem, path string) error {
 	for i, item := range items {
 		if item.Content == nil {
 			return fmt.Errorf("%s[%d].content cannot be empty", path, i)
+		}
+		if item.Width < 1 {
+			return fmt.Errorf("%s[%d].width must be strictly positive, got %d", path, i, item.Width)
+		}
+		if item.Height < 1 {
+			return fmt.Errorf("%s[%d].height must be strictly positive, got %d", path, i, item.Height)
+		}
+		if item.X < 0 {
+			return fmt.Errorf("%s[%d].x cannot be negative, got %d", path, i, item.X)
+		}
+		if item.Y < 0 {
+			return fmt.Errorf("%s[%d].y cannot be negative, got %d", path, i, item.Y)
 		}
 	}
 	return nil

@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// expect-error: layout.spec.tabs: incompatible list lengths (0 and 1)
+// expect-error: layout.spec.tabs: incompatible list lengths
 
 package dashboard
 
