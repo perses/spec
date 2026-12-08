@@ -526,6 +526,39 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 				},
 			},
 		},
+		{
+			title: "grid items wider than 24 columns",
+			jason: `{"kind": "Grid", "spec": {"items": [
+			  {"x": 0, "y": 0, "width": 24, "height": 4, "content": {"$ref": "#/panels/p1"}},
+			  {"x": 20, "y": 4, "width": 40, "height": 4, "content": {"$ref": "#/panels/p2"}}
+			]}}`,
+			result: Layout{
+				Kind: KindGridLayout,
+				Spec: &GridLayoutSpec{
+					Items: []GridItem{
+						{X: 0, Y: 0, Width: 24, Height: 4, Content: &common.JSONRef{Ref: "#/panels/p1", Path: []string{"panels", "p1"}}},
+						{X: 20, Y: 4, Width: 40, Height: 4, Content: &common.JSONRef{Ref: "#/panels/p2", Path: []string{"panels", "p2"}}},
+					},
+				},
+			},
+		},
+		{
+			title: "tab items wider than 24 columns",
+			jason: `{"kind": "Tabs", "spec": {"tabs": [{"name": "first", "items": [
+			  {"x": 30, "y": 0, "width": 12, "height": 4, "content": {"$ref": "#/panels/p1"}}
+			]}]}}`,
+			result: Layout{
+				Kind: KindTabLayout,
+				Spec: &TabLayoutSpec{
+					Tabs: []TabItem{
+						{
+							Name:  "first",
+							Items: []GridItem{{X: 30, Y: 0, Width: 12, Height: 4, Content: &common.JSONRef{Ref: "#/panels/p1", Path: []string{"panels", "p1"}}}},
+						},
+					},
+				},
+			},
+		},
 	}
 	for _, test := range validTestSuite {
 		t.Run(test.title, func(t *testing.T) {
@@ -611,6 +644,37 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 			  }
 			}`,
 			errorMsg: "layout.spec.tabs[1].items[1].content cannot be empty",
+		},
+		{
+			title:    "grid item with a zero width",
+			jason:    `{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 0, "height": 4, "content": {"$ref": "#/panels/p1"}}]}}`,
+			errorMsg: "layout.spec.items[0].width must be strictly positive",
+		},
+		{
+			title:    "grid item with a negative height",
+			jason:    `{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 12, "height": -1, "content": {"$ref": "#/panels/p1"}}]}}`,
+			errorMsg: "layout.spec.items[0].height must be strictly positive",
+		},
+		{
+			title:    "grid item with a negative x",
+			jason:    `{"kind": "Grid", "spec": {"items": [{"x": -1, "y": 0, "width": 12, "height": 4, "content": {"$ref": "#/panels/p1"}}]}}`,
+			errorMsg: "layout.spec.items[0].x cannot be negative",
+		},
+		{
+			title:    "grid item with a negative y",
+			jason:    `{"kind": "Grid", "spec": {"items": [{"x": 0, "y": -1, "width": 12, "height": 4, "content": {"$ref": "#/panels/p1"}}]}}`,
+			errorMsg: "layout.spec.items[0].y cannot be negative",
+		},
+		{
+			title: "tab item with a zero height in a later tab",
+			jason: `{"kind": "Tabs", "spec": {"tabs": [
+			  {"name": "first", "items": []},
+			  {"name": "second", "items": [
+			    {"x": 0, "y": 0, "width": 24, "height": 4, "content": {"$ref": "#/panels/p1"}},
+			    {"x": 0, "y": 4, "width": 12, "height": 0, "content": {"$ref": "#/panels/p2"}}
+			  ]}
+			]}}`,
+			errorMsg: "layout.spec.tabs[1].items[1].height must be strictly positive",
 		},
 	}
 	for _, test := range errorTestSuite {
@@ -984,6 +1048,47 @@ spec:
 				},
 			},
 		},
+		{
+			title: "grid items wider than 24 columns",
+			yamele: `
+kind: "Grid"
+spec:
+  items:
+  - {x: 0, y: 0, width: 24, height: 4, content: {$ref: "#/panels/p1"}}
+  - {x: 20, y: 4, width: 40, height: 4, content: {$ref: "#/panels/p2"}}
+`,
+			result: Layout{
+				Kind: KindGridLayout,
+				Spec: &GridLayoutSpec{
+					Items: []GridItem{
+						{X: 0, Y: 0, Width: 24, Height: 4, Content: &common.JSONRef{Ref: "#/panels/p1", Path: []string{"panels", "p1"}}},
+						{X: 20, Y: 4, Width: 40, Height: 4, Content: &common.JSONRef{Ref: "#/panels/p2", Path: []string{"panels", "p2"}}},
+					},
+				},
+			},
+		},
+		{
+			title: "tab items wider than 24 columns",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs:
+  - name: "first"
+    items:
+    - {x: 30, y: 0, width: 12, height: 4, content: {$ref: "#/panels/p1"}}
+`,
+			result: Layout{
+				Kind: KindTabLayout,
+				Spec: &TabLayoutSpec{
+					Tabs: []TabItem{
+						{
+							Name:  "first",
+							Items: []GridItem{{X: 30, Y: 0, Width: 12, Height: 4, Content: &common.JSONRef{Ref: "#/panels/p1", Path: []string{"panels", "p1"}}}},
+						},
+					},
+				},
+			},
+		},
 	}
 	for _, test := range validTestSuite {
 		t.Run(test.title, func(t *testing.T) {
@@ -1101,6 +1206,61 @@ spec:
       content: null
 `,
 			errorMsg: "layout.spec.tabs[1].items[1].content cannot be empty",
+		},
+		{
+			title: "grid item with a zero width",
+			yamele: `
+kind: "Grid"
+spec:
+  items:
+  - {x: 0, y: 0, width: 0, height: 4, content: {$ref: "#/panels/p1"}}
+`,
+			errorMsg: "layout.spec.items[0].width must be strictly positive",
+		},
+		{
+			title: "grid item with a negative height",
+			yamele: `
+kind: "Grid"
+spec:
+  items:
+  - {x: 0, y: 0, width: 12, height: -1, content: {$ref: "#/panels/p1"}}
+`,
+			errorMsg: "layout.spec.items[0].height must be strictly positive",
+		},
+		{
+			title: "grid item with a negative x",
+			yamele: `
+kind: "Grid"
+spec:
+  items:
+  - {x: -1, y: 0, width: 12, height: 4, content: {$ref: "#/panels/p1"}}
+`,
+			errorMsg: "layout.spec.items[0].x cannot be negative",
+		},
+		{
+			title: "grid item with a negative y",
+			yamele: `
+kind: "Grid"
+spec:
+  items:
+  - {x: 0, y: -1, width: 12, height: 4, content: {$ref: "#/panels/p1"}}
+`,
+			errorMsg: "layout.spec.items[0].y cannot be negative",
+		},
+		{
+			title: "tab item with a zero height in a later tab",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs:
+  - name: "first"
+    items: []
+  - name: "second"
+    items:
+    - {x: 0, y: 0, width: 24, height: 4, content: {$ref: "#/panels/p1"}}
+    - {x: 0, y: 4, width: 12, height: 0, content: {$ref: "#/panels/p2"}}
+`,
+			errorMsg: "layout.spec.tabs[1].items[1].height must be strictly positive",
 		},
 	}
 	for _, test := range errorTestSuite {
