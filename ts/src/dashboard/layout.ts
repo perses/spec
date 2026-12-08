@@ -61,7 +61,7 @@ export interface TabDefinition {
   kind: 'Tabs';
   spec: {
     /** Ordered list of tabs. At least one tab is required. */
-    tabs: TabItemDefinition[];
+    tabs: [TabItemDefinition, ...TabItemDefinition[]];
     /** Name of the tab to show by default. Defaults to the first tab. */
     defaultTab?: string;
   };

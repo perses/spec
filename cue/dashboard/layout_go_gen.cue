@@ -85,22 +85,12 @@ import "github.com/perses/spec/cue/common"
 
 // GridLayout is a layout that can only be of kind Grid. It has the same JSON/YAML representation as a Layout of
 // kind Grid, and is used where no other kind of layout is allowed, such as inside a tab.
+// Kind is always marshalled as "Grid", so it doesn't need to be set when building a GridLayout in code.
 #GridLayout: _
 
-#TabItem: {
-	name:     string                 @go(Name)
-	display?: null | common.#Display @go(Display,*common.Display)
+#TabItem: _
 
-	// Only Grid layouts are allowed inside a tab.
-	layouts: [...#GridLayout] @go(Layouts,[]GridLayout)
-}
-
-#TabLayoutSpec: {
-	tabs: [...#TabItem] @go(Tabs,[]TabItem)
-
-	// Name of the tab to show by default. Defaults to the first tab.
-	defaultTab?: string @go(DefaultTab)
-}
+#TabLayoutSpec: _
 
 #LayoutSpec: _
 

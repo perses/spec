@@ -208,9 +208,22 @@ type GridLayoutSpec struct {
 
 // GridLayout is a layout that can only be of kind Grid. It has the same JSON/YAML representation as a Layout of
 // kind Grid, and is used where no other kind of layout is allowed, such as inside a tab.
+// Kind is always marshalled as "Grid", so it doesn't need to be set when building a GridLayout in code.
 type GridLayout struct {
 	Kind LayoutKind     `json:"kind" yaml:"kind"`
 	Spec GridLayoutSpec `json:"spec" yaml:"spec"`
+}
+
+func (g GridLayout) MarshalJSON() ([]byte, error) {
+	type plain GridLayout
+	g.Kind = KindGridLayout
+	return json.Marshal(plain(g))
+}
+
+func (g GridLayout) MarshalYAML() (any, error) {
+	type plain GridLayout
+	g.Kind = KindGridLayout
+	return plain(g), nil
 }
 
 func (g *GridLayout) UnmarshalJSON(data []byte) error {
@@ -232,27 +245,119 @@ func (g *GridLayout) UnmarshalYAML(unmarshal func(any) error) error {
 }
 
 func (g *GridLayout) set(tmp GridLayout) error {
-	if tmp.Kind != KindGridLayout {
-		return fmt.Errorf("layout.kind must be %q, got %q", KindGridLayout, tmp.Kind)
-	}
-	if err := validateGridItems(tmp.Spec.Items, "layout.spec.items"); err != nil {
+	if err := tmp.validate("layout"); err != nil {
 		return err
 	}
 	*g = tmp
 	return nil
 }
 
+func (g *GridLayout) validate(path string) error {
+	if g.Kind != KindGridLayout {
+		return fmt.Errorf("%s.kind must be %q, got %q", path, KindGridLayout, g.Kind)
+	}
+	return validateGridItems(g.Spec.Items, path+".spec.items")
+}
+
 type TabItem struct {
 	Name    string          `json:"name" yaml:"name"`
 	Display *common.Display `json:"display,omitempty" yaml:"display,omitempty"`
-	// Only Grid layouts are allowed inside a tab.
+	// Only Grid layouts are allowed inside a tab. Required, but can be empty. A nil slice is marshalled as [].
 	Layouts []GridLayout `json:"layouts" yaml:"layouts"`
+}
+
+func (t TabItem) MarshalJSON() ([]byte, error) {
+	type plain TabItem
+	if t.Layouts == nil {
+		t.Layouts = []GridLayout{}
+	}
+	return json.Marshal(plain(t))
+}
+
+func (t TabItem) MarshalYAML() (any, error) {
+	type plain TabItem
+	if t.Layouts == nil {
+		t.Layouts = []GridLayout{}
+	}
+	return plain(t), nil
 }
 
 type TabLayoutSpec struct {
 	Tabs []TabItem `json:"tabs" yaml:"tabs"`
 	// Name of the tab to show by default. Defaults to the first tab.
 	DefaultTab string `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
+}
+
+func (t *TabLayoutSpec) UnmarshalJSON(data []byte) error {
+	return t.unmarshal(func(v any) error {
+		return json.Unmarshal(data, v)
+	})
+}
+
+func (t *TabLayoutSpec) UnmarshalYAML(unmarshal func(any) error) error {
+	return t.unmarshal(unmarshal)
+}
+
+func (t *TabLayoutSpec) unmarshal(unmarshal func(any) error) error {
+	// The grid layouts are decoded without their own validation (rawGridLayout has no unmarshaller), so that
+	// validate reports errors with the full path of the faulty layout.
+	type rawGridLayout GridLayout
+	type rawTabLayoutSpec struct {
+		Tabs []struct {
+			Name    string          `json:"name" yaml:"name"`
+			Display *common.Display `json:"display,omitempty" yaml:"display,omitempty"`
+			Layouts []rawGridLayout `json:"layouts" yaml:"layouts"`
+		} `json:"tabs" yaml:"tabs"`
+		DefaultTab string `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
+	}
+	var tmp rawTabLayoutSpec
+	if err := unmarshal(&tmp); err != nil {
+		return err
+	}
+	spec := TabLayoutSpec{Tabs: make([]TabItem, len(tmp.Tabs)), DefaultTab: tmp.DefaultTab}
+	for i, tab := range tmp.Tabs {
+		spec.Tabs[i] = TabItem{Name: tab.Name, Display: tab.Display}
+		if tab.Layouts != nil {
+			spec.Tabs[i].Layouts = make([]GridLayout, len(tab.Layouts))
+			for j, layout := range tab.Layouts {
+				spec.Tabs[i].Layouts[j] = GridLayout(layout)
+			}
+		}
+	}
+	if err := spec.validate(); err != nil {
+		return err
+	}
+	*t = spec
+	return nil
+}
+
+func (t *TabLayoutSpec) validate() error {
+	if len(t.Tabs) == 0 {
+		return fmt.Errorf("layout.spec.tabs cannot be empty")
+	}
+	tabIndexByName := make(map[string]int, len(t.Tabs))
+	for i, tab := range t.Tabs {
+		path := fmt.Sprintf("layout.spec.tabs[%d]", i)
+		if err := common.ValidateID(tab.Name); err != nil {
+			return fmt.Errorf("%s.name: %w", path, err)
+		}
+		if j, ok := tabIndexByName[tab.Name]; ok {
+			return fmt.Errorf("%s.name %q is already used by layout.spec.tabs[%d]", path, tab.Name, j)
+		}
+		tabIndexByName[tab.Name] = i
+		if tab.Layouts == nil {
+			return fmt.Errorf("%s.layouts is required, use an empty list for a tab without panel groups", path)
+		}
+		for j := range tab.Layouts {
+			if err := tab.Layouts[j].validate(fmt.Sprintf("%s.layouts[%d]", path, j)); err != nil {
+				return err
+			}
+		}
+	}
+	if _, ok := tabIndexByName[t.DefaultTab]; len(t.DefaultTab) > 0 && !ok {
+		return fmt.Errorf("layout.spec.defaultTab %q does not match the name of any tab", t.DefaultTab)
+	}
+	return nil
 }
 
 type LayoutSpec any
@@ -306,69 +411,13 @@ func (d *Layout) unmarshal(unmarshal func(any) error, staticMarshal func(any) ([
 		}
 		d.Spec = spec
 	case KindTabLayout:
-		spec, err := unmarshalTabLayoutSpec(rawParameter, staticMarshal, staticUnmarshal)
-		if err != nil {
+		spec := &TabLayoutSpec{}
+		if err := staticUnmarshal(rawParameter, spec); err != nil {
 			return err
 		}
 		d.Spec = spec
 	}
 	return nil
-}
-
-func unmarshalTabLayoutSpec(raw []byte, staticMarshal func(any) ([]byte, error), staticUnmarshal func([]byte, any) error) (*TabLayoutSpec, error) {
-	type tmpTabItem struct {
-		Name    string           `json:"name" yaml:"name"`
-		Display *common.Display  `json:"display,omitempty" yaml:"display,omitempty"`
-		Layouts []map[string]any `json:"layouts" yaml:"layouts"`
-	}
-	type tmpTabLayoutSpec struct {
-		Tabs       []tmpTabItem `json:"tabs" yaml:"tabs"`
-		DefaultTab string       `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
-	}
-	var tmp tmpTabLayoutSpec
-	if err := staticUnmarshal(raw, &tmp); err != nil {
-		return nil, err
-	}
-	if len(tmp.Tabs) == 0 {
-		return nil, fmt.Errorf("layout.spec.tabs cannot be empty")
-	}
-	spec := &TabLayoutSpec{
-		Tabs:       make([]TabItem, 0, len(tmp.Tabs)),
-		DefaultTab: tmp.DefaultTab,
-	}
-	tabIndexByName := make(map[string]int, len(tmp.Tabs))
-	for i, tmpTab := range tmp.Tabs {
-		path := fmt.Sprintf("layout.spec.tabs[%d]", i)
-		if err := common.ValidateID(tmpTab.Name); err != nil {
-			return nil, fmt.Errorf("%s.name: %w", path, err)
-		}
-		if j, ok := tabIndexByName[tmpTab.Name]; ok {
-			return nil, fmt.Errorf("%s.name %q is already used by layout.spec.tabs[%d]", path, tmpTab.Name, j)
-		}
-		tabIndexByName[tmpTab.Name] = i
-		tab := TabItem{
-			Name:    tmpTab.Name,
-			Display: tmpTab.Display,
-			Layouts: make([]GridLayout, 0, len(tmpTab.Layouts)),
-		}
-		for j, rawLayout := range tmpTab.Layouts {
-			layoutPath := fmt.Sprintf("%s.layouts[%d]", path, j)
-			data, err := staticMarshal(rawLayout)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", layoutPath, err)
-			}
-			var layout GridLayout
-			if err := staticUnmarshal(data, &layout); err != nil {
-				return nil, fmt.Errorf("%s: %w", layoutPath, err)
-			}
-			tab.Layouts = append(tab.Layouts, layout)
-		}
-		spec.Tabs = append(spec.Tabs, tab)
-	}
-	if _, ok := tabIndexByName[tmp.DefaultTab]; len(tmp.DefaultTab) > 0 && !ok {
-		return nil, fmt.Errorf("layout.spec.defaultTab %q does not match the name of any tab", tmp.DefaultTab)
-	}
-	return spec, nil
 }
 
 // validateGridItems rejects items without content: a missing or null "content" leaves a nil pointer

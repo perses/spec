@@ -23,7 +23,6 @@ package dashboard
 
 import (
 	"list"
-	"strings"
 
 	"github.com/perses/spec/cue/common"
 )
@@ -50,19 +49,19 @@ import (
 
 #Layout: #GridLayout | #TabsLayout
 
-// Same rules as common.ValidateID on the Go side.
-#TabName: =~"^[a-zA-Z0-9_.-]+$" & !~"\\.\\." & !~"^\\." & !~"\\.$" & strings.MaxRunes(75)
-
 #TabItem: {
-	name:    #TabName
-	layouts: [...#GridLayout]
+	// Stable identifier of the tab (used in URLs), unique within the Tabs layout.
+	name:     common.#ID              @go(Name)
+	display?: null | common.#Display @go(Display,*common.Display)
+	// Only Grid layouts are allowed inside a tab. Required, but can be empty.
+	layouts!: [...#GridLayout] @go(Layouts,[]GridLayout)
 }
 
 #TabLayoutSpec: {
 	// At least one tab.
-	tabs:        [#TabItem, ...#TabItem]
+	tabs!: [#TabItem, ...#TabItem] @go(Tabs,[]TabItem)
 	// Name of the tab to show by default. Defaults to the first tab.
-	defaultTab?: #TabName
+	defaultTab?: common.#ID @go(DefaultTab)
 	// Tab names must be unique: two tabs with the same name map the same field to different indexes.
 	_uniqueTabNames: {for i, tab in tabs {(tab.name): i}}
 	if defaultTab != _|_ {

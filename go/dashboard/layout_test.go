@@ -548,12 +548,12 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 		{
 			title:    "nested tabs layout inside a tab",
 			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "outer", "layouts": [{"kind": "Tabs", "spec": {"tabs": [{"name": "inner", "layouts": []}]}}]}]}}`,
-			errorMsg: "layout.spec.tabs[0].layouts[0]: layout.kind must be \"Grid\", got \"Tabs\"",
+			errorMsg: "layout.spec.tabs[0].layouts[0].kind must be \"Grid\", got \"Tabs\"",
 		},
 		{
 			title:    "grid item with null content in a later tab",
 			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "first", "layouts": []}, {"name": "second", "layouts": [{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 1, "height": 1, "content": {"$ref": "#/panels/p1"}}, {"x": 1, "y": 0, "width": 1, "height": 1, "content": null}]}}]}]}}`,
-			errorMsg: "layout.spec.tabs[1].layouts[0]: layout.spec.items[1].content cannot be empty",
+			errorMsg: "layout.spec.tabs[1].layouts[0].spec.items[1].content cannot be empty",
 		},
 		{
 			title:    "empty tabs list",
@@ -588,7 +588,17 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 		{
 			title:    "defaultTab as an index",
 			jason:    `{"kind": "Tabs", "spec": {"defaultTab": 0, "tabs": [{"name": "a", "layouts": []}]}}`,
-			errorMsg: "cannot unmarshal number into Go struct field tmpTabLayoutSpec.defaultTab of type string",
+			errorMsg: "defaultTab of type string",
+		},
+		{
+			title:    "missing tab layouts",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "a", "layouts": []}, {"name": "b"}]}}`,
+			errorMsg: "layout.spec.tabs[1].layouts is required",
+		},
+		{
+			title:    "null tab layouts",
+			jason:    `{"kind": "Tabs", "spec": {"tabs": [{"name": "a", "layouts": null}]}}`,
+			errorMsg: "layout.spec.tabs[0].layouts is required",
 		},
 	}
 	for _, test := range errorTestSuite {
@@ -617,13 +627,13 @@ spec:
     y: 0
     width: 3
     height: 4
-    content: 
+    content:
       $ref: "#/panels/gaugeCpuBusy"
   - x: 3
     y: 0
     width: 3
     height: 4
-    content: 
+    content:
       $ref: "#/panels/gaugeSystemLoad"
 `,
 			result: Layout{
@@ -1035,7 +1045,7 @@ spec:
         - name: "inner"
           layouts: []
 `,
-			errorMsg: "layout.spec.tabs[0].layouts[0]: layout.kind must be \"Grid\", got \"Tabs\"",
+			errorMsg: "layout.spec.tabs[0].layouts[0].kind must be \"Grid\", got \"Tabs\"",
 		},
 		{
 			title: "grid item with null content in a later tab",
@@ -1062,7 +1072,7 @@ spec:
           height: 1
           content: null
 `,
-			errorMsg: "layout.spec.tabs[1].layouts[0]: layout.spec.items[1].content cannot be empty",
+			errorMsg: "layout.spec.tabs[1].layouts[0].spec.items[1].content cannot be empty",
 		},
 		{
 			title: "empty tabs list",
@@ -1130,6 +1140,18 @@ spec:
 `,
 			errorMsg: "layout.spec.defaultTab \"c\" does not match the name of any tab",
 		},
+		{
+			title: "missing tab layouts",
+			yamele: `
+kind: "Tabs"
+spec:
+  tabs:
+  - name: "a"
+    layouts: []
+  - name: "b"
+`,
+			errorMsg: "layout.spec.tabs[1].layouts is required",
+		},
 	}
 	for _, test := range errorTestSuite {
 		t.Run(test.title, func(t *testing.T) {
@@ -1173,6 +1195,21 @@ spec:
 		assert.NoError(t, err)
 		assert.JSONEq(t, `{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 12, "height": 6, "content": {"$ref": "#/panels/cpu"}}]}}`, string(data))
 	})
+	t.Run("marshal with an unset kind writes Grid", func(t *testing.T) {
+		withoutKind := GridLayout{Spec: expected.Spec}
+
+		data, err := json.Marshal(withoutKind)
+		assert.NoError(t, err)
+		var fromJSON GridLayout
+		assert.NoError(t, json.Unmarshal(data, &fromJSON))
+		assert.Equal(t, expected, fromJSON)
+
+		data, err = yaml.Marshal(withoutKind)
+		assert.NoError(t, err)
+		var fromYAML GridLayout
+		assert.NoError(t, yaml.Unmarshal(data, &fromYAML))
+		assert.Equal(t, expected, fromYAML)
+	})
 
 	errorTestSuite := []struct {
 		title    string
@@ -1203,6 +1240,111 @@ spec:
 			var yamlResult GridLayout
 			err = yaml.Unmarshal([]byte(test.jason), &yamlResult)
 			assert.EqualError(t, err, test.errorMsg)
+		})
+	}
+}
+
+func TestTabLayoutSpec(t *testing.T) {
+	cpuGroup := GridLayout{
+		Kind: KindGridLayout,
+		Spec: GridLayoutSpec{
+			Items: []GridItem{{Width: 12, Height: 6, Content: &common.JSONRef{Ref: "#/panels/cpu", Path: []string{"panels", "cpu"}}}},
+		},
+	}
+	expected := TabLayoutSpec{
+		Tabs: []TabItem{
+			{Name: "overview", Display: &common.Display{Name: "Overview"}, Layouts: []GridLayout{cpuGroup}},
+			{Name: "details", Layouts: []GridLayout{}},
+		},
+		DefaultTab: "details",
+	}
+	jason := `{"defaultTab": "details", "tabs": [{"name": "overview", "display": {"name": "Overview"}, "layouts": [{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 12, "height": 6, "content": {"$ref": "#/panels/cpu"}}]}}]}, {"name": "details", "layouts": []}]}`
+
+	t.Run("unmarshal and marshal JSON", func(t *testing.T) {
+		var result TabLayoutSpec
+		assert.NoError(t, json.Unmarshal([]byte(jason), &result))
+		assert.Equal(t, expected, result)
+		data, err := json.Marshal(result)
+		assert.NoError(t, err)
+		assert.JSONEq(t, jason, string(data))
+	})
+	t.Run("unmarshal and marshal YAML", func(t *testing.T) {
+		// JSON is valid YAML.
+		var result TabLayoutSpec
+		assert.NoError(t, yaml.Unmarshal([]byte(jason), &result))
+		assert.Equal(t, expected, result)
+		data, err := yaml.Marshal(result)
+		assert.NoError(t, err)
+		var roundTripped TabLayoutSpec
+		assert.NoError(t, yaml.Unmarshal(data, &roundTripped))
+		assert.Equal(t, expected, roundTripped)
+	})
+	t.Run("marshal a tab without layouts as an empty list", func(t *testing.T) {
+		spec := TabLayoutSpec{Tabs: []TabItem{{Name: "empty"}}}
+		want := TabLayoutSpec{Tabs: []TabItem{{Name: "empty", Layouts: []GridLayout{}}}}
+
+		data, err := json.Marshal(spec)
+		assert.NoError(t, err)
+		assert.JSONEq(t, `{"tabs": [{"name": "empty", "layouts": []}]}`, string(data))
+		var fromJSON TabLayoutSpec
+		assert.NoError(t, json.Unmarshal(data, &fromJSON))
+		assert.Equal(t, want, fromJSON)
+
+		data, err = yaml.Marshal(spec)
+		assert.NoError(t, err)
+		var fromYAML TabLayoutSpec
+		assert.NoError(t, yaml.Unmarshal(data, &fromYAML))
+		assert.Equal(t, want, fromYAML)
+	})
+
+	// Decoding a TabLayoutSpec directly (not through Layout) must apply the same validation.
+	errorTestSuite := []struct {
+		title    string
+		jason    string
+		errorMsg string
+	}{
+		{
+			title:    "empty tabs list",
+			jason:    `{"tabs": []}`,
+			errorMsg: "layout.spec.tabs cannot be empty",
+		},
+		{
+			title:    "invalid tab name",
+			jason:    `{"tabs": [{"name": "CPU & Memory", "layouts": []}]}`,
+			errorMsg: `layout.spec.tabs[0].name: "CPU & Memory" is not a correct name. It should match the regexp: ^[a-zA-Z0-9_.-]+$`,
+		},
+		{
+			title:    "duplicate tab names",
+			jason:    `{"tabs": [{"name": "a", "layouts": []}, {"name": "a", "layouts": []}]}`,
+			errorMsg: `layout.spec.tabs[1].name "a" is already used by layout.spec.tabs[0]`,
+		},
+		{
+			title:    "missing tab layouts",
+			jason:    `{"tabs": [{"name": "a"}]}`,
+			errorMsg: "layout.spec.tabs[0].layouts is required, use an empty list for a tab without panel groups",
+		},
+		{
+			title:    "nested tabs layout",
+			jason:    `{"tabs": [{"name": "a", "layouts": [{"kind": "Tabs", "spec": {"tabs": []}}]}]}`,
+			errorMsg: `layout.spec.tabs[0].layouts[0].kind must be "Grid", got "Tabs"`,
+		},
+		{
+			title:    "grid item without content",
+			jason:    `{"tabs": [{"name": "a", "layouts": []}, {"name": "b", "layouts": [{"kind": "Grid", "spec": {"items": []}}, {"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 1, "height": 1}]}}]}]}`,
+			errorMsg: "layout.spec.tabs[1].layouts[1].spec.items[0].content cannot be empty",
+		},
+		{
+			title:    "unknown defaultTab",
+			jason:    `{"defaultTab": "b", "tabs": [{"name": "a", "layouts": []}]}`,
+			errorMsg: `layout.spec.defaultTab "b" does not match the name of any tab`,
+		},
+	}
+	for _, test := range errorTestSuite {
+		t.Run(test.title, func(t *testing.T) {
+			var result TabLayoutSpec
+			assert.EqualError(t, json.Unmarshal([]byte(test.jason), &result), test.errorMsg)
+			var yamlResult TabLayoutSpec
+			assert.EqualError(t, yaml.Unmarshal([]byte(test.jason), &yamlResult), test.errorMsg)
 		})
 	}
 }

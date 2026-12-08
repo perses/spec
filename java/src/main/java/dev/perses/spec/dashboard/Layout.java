@@ -15,6 +15,7 @@ package dev.perses.spec.dashboard;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import dev.perses.spec.common.Display;
 import dev.perses.spec.common.JSONRef;
 
@@ -106,6 +107,37 @@ public class Layout {
     }
 
     /**
+     * A layout that can only be of kind Grid, used where no other kind of layout is allowed, such as inside a tab.
+     * It has the same JSON representation as a Layout of kind Grid. The kind is always serialized as Grid, and
+     * deserializing any other kind fails.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonPropertyOrder({"kind", "spec"})
+    public static class GridLayout {
+        @JsonProperty(value = "spec", required = true)
+        public GridLayoutSpec spec;
+
+        public GridLayout() {
+        }
+
+        public GridLayout(GridLayoutSpec spec) {
+            this.spec = spec;
+        }
+
+        @JsonProperty(value = "kind", required = true)
+        public LayoutKind getKind() {
+            return LayoutKind.Grid;
+        }
+
+        @JsonProperty("kind")
+        public void setKind(LayoutKind kind) {
+            if (kind != LayoutKind.Grid) {
+                throw new IllegalArgumentException("layout.kind must be \"Grid\", got \"" + kind + "\"");
+            }
+        }
+    }
+
+    /**
      * A tab of a Tabs layout, holding the panel groups (Grid layouts) displayed when the tab is selected.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -116,9 +148,9 @@ public class Layout {
         /** Label (and optional description) shown in the tab bar. The name is used when not set. */
         @JsonProperty("display")
         public Display display;
-        /** The panel groups of this tab. Only layouts of kind Grid are allowed. */
+        /** The panel groups of this tab. Required, but can be empty. Only Grid layouts are allowed. */
         @JsonProperty(value = "layouts", required = true)
-        public List<Layout> layouts;
+        public List<GridLayout> layouts;
     }
 
     /**
