@@ -11,6 +11,9 @@ on:
     types:
       - published
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_name != 'main' }}
@@ -81,10 +84,38 @@ jobs:
           path: |
             ts/dist
             !ts/node_modules
+  release-dry-run:
+    name: 'release-dry-run'
+    needs: 'build'
+    runs-on: ubuntu-latest
+    if: ${{ !github.event.release.tag_name }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+      - uses: perses/github-actions@v0.13.0
+      - uses: ./.github/perses-ci/actions/setup_environment
+        with:
+          enable_npm: true
+          nvmrc_path: './ts/.nvmrc'
+      - name: Download archive
+        uses: actions/download-artifact@v8
+        with:
+          name: archives
+          path: ts/dist
+      - name: Dry run
+        working-directory: ts
+        run: |
+          npm pkg set private=true --json
+          npm version prerelease \
+            --preid="dry-run.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}" \
+            --no-git-tag-version \
+            --ignore-scripts
+          npm publish --access public --dry-run --tag dry-run
   release:
     name: 'release'
     needs: 'build'
     runs-on: ubuntu-latest
+    if: ${{ github.event.release.tag_name }}
     permissions:
       id-token: write  # Required for OIDC trusted publishing
       contents: read
@@ -101,18 +132,7 @@ jobs:
         with:
           name: archives
           path: ts/dist
-      - name: Dry run
-        if: ${{ !github.event.release.tag_name }}
-        working-directory: ts
-        run: |
-          npm pkg set private=true --json
-          npm version prerelease \
-            --preid="dry-run.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}" \
-            --no-git-tag-version \
-            --ignore-scripts
-          npm publish --access public --dry-run --tag dry-run
       - name: Publish npm package
-        if: ${{ github.event.release.tag_name }}
         run: |
           DIST_TAG=$([[ "${GITHUB_REF_NAME}" == *-* ]] && echo next || echo latest)
           cd ts &&  npm publish --access public --tag "${DIST_TAG}"
