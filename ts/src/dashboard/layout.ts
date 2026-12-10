@@ -11,13 +11,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import type { Display } from "../common";
-import type { PanelRef } from "./panel";
+import type { Display } from '../common';
+import type { PanelRef } from './panel';
 
 export type LayoutDefinition = GridDefinition | TabDefinition;
 
-export type VisibilityOperator =
-  "equals" | "notEquals" | "matches" | "notMatches";
+export type VisibilityOperator = 'equals' | 'notEquals' | 'matches' | 'notMatches';
 
 export interface Visibility {
   variable: string;
@@ -26,7 +25,7 @@ export interface Visibility {
 }
 
 export interface GridDefinition {
-  kind: "Grid";
+  kind: 'Grid';
   spec: {
     display?: {
       title: string;
@@ -43,7 +42,7 @@ export interface GridDefinition {
 export interface RepeatVariable {
   value: string;
   maxPer?: number;
-  alignment?: "horizontal" | "vertical";
+  alignment?: 'horizontal' | 'vertical';
 }
 
 export interface GridItemDefinition {
@@ -57,7 +56,7 @@ export interface GridItemDefinition {
 
 /** A Tabs layout must be the only layout of a dashboard. */
 export interface TabDefinition {
-  kind: "Tabs";
+  kind: 'Tabs';
   spec: {
     tabs: [TabItemDefinition, ...TabItemDefinition[]];
     /** Name of the tab shown by default. When not set, the first tab is shown. */
