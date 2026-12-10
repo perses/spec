@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import dev.perses.spec.common.Display;
 import dev.perses.spec.common.JSONRef;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -106,11 +107,7 @@ public class Layout {
         public String repeatVariable;
     }
 
-    /**
-     * A layout that can only be of kind Grid, used where no other kind of layout is allowed, such as inside a tab.
-     * It has the same JSON representation as a Layout of kind Grid. The kind is always serialized as Grid, and
-     * deserializing any other kind fails.
-     */
+    /** A Layout restricted to kind Grid, used inside a tab. The kind is always serialized as Grid. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonPropertyOrder({"kind", "spec"})
     public static class GridLayout {
@@ -137,32 +134,25 @@ public class Layout {
         }
     }
 
-    /**
-     * A tab of a Tabs layout, holding the panel groups (Grid layouts) displayed when the tab is selected.
-     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class TabItem {
-        /** Stable identifier of the tab (used in URLs), unique within the Tabs layout. */
+        /** Unique within the Tabs layout. */
         @JsonProperty(value = "name", required = true)
         public String name;
-        /** Label (and optional description) shown in the tab bar. The name is used when not set. */
+        /** Shown in the tab bar. The name is used when not set. */
         @JsonProperty("display")
         public Display display;
-        /** The panel groups of this tab. Required, but can be empty. Only Grid layouts are allowed. */
+        /** Required, but can be empty. */
         @JsonProperty(value = "layouts", required = true)
-        public List<GridLayout> layouts;
+        public List<GridLayout> layouts = new ArrayList<>();
     }
 
-    /**
-     * Organizes the panel groups of a dashboard into tabs. A Tabs layout must be the only layout of a dashboard.
-     */
+    /** A Tabs layout must be the only layout of a dashboard. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class TabLayoutSpec {
         @JsonProperty(value = "tabs", required = true)
         public List<TabItem> tabs;
-        /**
-         * Name of the tab to show by default. Defaults to the first tab.
-         */
+        /** Name of the tab shown by default. When null, the first tab is shown. */
         @JsonProperty("defaultTab")
         public String defaultTab;
     }

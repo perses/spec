@@ -58,22 +58,19 @@ import (
 #Layout: #GridLayout | #TabsLayout
 
 #TabItem: {
-	// Stable identifier of the tab (used in URLs), unique within the Tabs layout.
+	// Unique within the Tabs layout.
 	name:     common.#ID              @go(Name)
 	display?: null | common.#Display @go(Display,*common.Display)
-	// Only Grid layouts are allowed inside a tab. Required, but can be empty.
+	// Required, but can be empty.
 	layouts!: [...#GridLayout] @go(Layouts,[]GridLayout)
 }
 
 #TabLayoutSpec: {
-	// At least one tab.
 	tabs!: [#TabItem, ...#TabItem] @go(Tabs,[]TabItem)
-	// Name of the tab to show by default. Defaults to the first tab.
-	defaultTab?: common.#ID @go(DefaultTab)
-	// Tab names must be unique: two tabs with the same name map the same field to different indexes.
+	// When not set, the first tab is shown.
+	defaultTab?: null | common.#ID @go(DefaultTab,*string)
 	_uniqueTabNames: {for i, tab in tabs {(tab.name): i}}
-	if defaultTab != _|_ {
-		// defaultTab must match the name of a tab.
+	if (defaultTab & string) != _|_ {
 		_defaultTabExists: true & list.Contains([for tab in tabs {tab.name}], defaultTab)
 	}
 }

@@ -11,12 +11,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// NB: This file holds the CUE counterpart of the validation functions of validate.go, which `cue get go` cannot
-// translate. Keep it in sync with the Go side.
+// NB: CUE counterpart of validate.go, which `cue get go` cannot translate. Keep both in sync.
 
 package common
 
 import "strings"
 
-// #ID is a name used as an identifier, with the same rules as ValidateID.
+// #ID follows the same rules as ValidateID.
 #ID: =~"^[a-zA-Z0-9_.-]+$" & !~"\\.\\." & !~"^\\." & !~"\\.$" & strings.MaxRunes(75)

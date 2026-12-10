@@ -15,7 +15,9 @@ package dashboard
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/perses/spec/go/common"
 	"gopkg.in/yaml.v3"
@@ -206,9 +208,7 @@ type GridLayoutSpec struct {
 	RepeatVariable string             `json:"repeatVariable,omitempty" yaml:"repeatVariable,omitempty"`
 }
 
-// GridLayout is a layout that can only be of kind Grid. It has the same JSON/YAML representation as a Layout of
-// kind Grid, and is used where no other kind of layout is allowed, such as inside a tab.
-// Kind is always marshalled as "Grid", so it doesn't need to be set when building a GridLayout in code.
+// GridLayout is a Layout restricted to kind Grid, used inside a tab. Kind is always marshalled as "Grid".
 type GridLayout struct {
 	Kind LayoutKind     `json:"kind" yaml:"kind"`
 	Spec GridLayoutSpec `json:"spec" yaml:"spec"`
@@ -227,17 +227,17 @@ func (g GridLayout) MarshalYAML() (any, error) {
 }
 
 func (g *GridLayout) UnmarshalJSON(data []byte) error {
-	type plain GridLayout
-	var tmp plain
+	type gridLayout GridLayout
+	var tmp gridLayout
 	if err := json.Unmarshal(data, &tmp); err != nil {
-		return err
+		return renameTypeError(err, reflect.TypeFor[gridLayout](), reflect.TypeFor[GridLayout]())
 	}
 	return g.set(GridLayout(tmp))
 }
 
 func (g *GridLayout) UnmarshalYAML(unmarshal func(any) error) error {
-	type plain GridLayout
-	var tmp plain
+	type gridLayout GridLayout
+	var tmp gridLayout
 	if err := unmarshal(&tmp); err != nil {
 		return err
 	}
@@ -262,7 +262,7 @@ func (g *GridLayout) validate(path string) error {
 type TabItem struct {
 	Name    string          `json:"name" yaml:"name"`
 	Display *common.Display `json:"display,omitempty" yaml:"display,omitempty"`
-	// Only Grid layouts are allowed inside a tab. Required, but can be empty. A nil slice is marshalled as [].
+	// Required, but can be empty. A nil slice is marshalled as [].
 	Layouts []GridLayout `json:"layouts" yaml:"layouts"`
 }
 
@@ -284,8 +284,8 @@ func (t TabItem) MarshalYAML() (any, error) {
 
 type TabLayoutSpec struct {
 	Tabs []TabItem `json:"tabs" yaml:"tabs"`
-	// Name of the tab to show by default. Defaults to the first tab.
-	DefaultTab string `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
+	// Name of the tab shown by default. When nil, the first tab is shown.
+	DefaultTab *string `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
 }
 
 func (t *TabLayoutSpec) UnmarshalJSON(data []byte) error {
@@ -299,31 +299,30 @@ func (t *TabLayoutSpec) UnmarshalYAML(unmarshal func(any) error) error {
 }
 
 func (t *TabLayoutSpec) unmarshal(unmarshal func(any) error) error {
-	// The grid layouts are decoded without their own validation (rawGridLayout has no unmarshaller), so that
-	// validate reports errors with the full path of the faulty layout.
+	// Layouts are first decoded without GridLayout's own validation, so errors report their full path.
 	type rawGridLayout GridLayout
-	type rawTabLayoutSpec struct {
+	var rawLayouts struct {
 		Tabs []struct {
-			Name    string          `json:"name" yaml:"name"`
-			Display *common.Display `json:"display,omitempty" yaml:"display,omitempty"`
 			Layouts []rawGridLayout `json:"layouts" yaml:"layouts"`
 		} `json:"tabs" yaml:"tabs"`
-		DefaultTab string `json:"defaultTab,omitempty" yaml:"defaultTab,omitempty"`
 	}
-	var tmp rawTabLayoutSpec
-	if err := unmarshal(&tmp); err != nil {
-		return err
-	}
-	spec := TabLayoutSpec{Tabs: make([]TabItem, len(tmp.Tabs)), DefaultTab: tmp.DefaultTab}
-	for i, tab := range tmp.Tabs {
-		spec.Tabs[i] = TabItem{Name: tab.Name, Display: tab.Display}
-		if tab.Layouts != nil {
-			spec.Tabs[i].Layouts = make([]GridLayout, len(tab.Layouts))
-			for j, layout := range tab.Layouts {
-				spec.Tabs[i].Layouts[j] = GridLayout(layout)
+	// On a decoding error, the decode below fails too, with a clearer error.
+	if err := unmarshal(&rawLayouts); err == nil {
+		for i, tab := range rawLayouts.Tabs {
+			for j := range tab.Layouts {
+				layout := GridLayout(tab.Layouts[j])
+				if err := layout.validate(fmt.Sprintf("layout.spec.tabs[%d].layouts[%d]", i, j)); err != nil {
+					return err
+				}
 			}
 		}
 	}
+	type tabLayoutSpec TabLayoutSpec
+	var tmp tabLayoutSpec
+	if err := unmarshal(&tmp); err != nil {
+		return renameTypeError(err, reflect.TypeFor[tabLayoutSpec](), reflect.TypeFor[TabLayoutSpec]())
+	}
+	spec := TabLayoutSpec(tmp)
 	if err := spec.validate(); err != nil {
 		return err
 	}
@@ -354,8 +353,13 @@ func (t *TabLayoutSpec) validate() error {
 			}
 		}
 	}
-	if _, ok := tabIndexByName[t.DefaultTab]; len(t.DefaultTab) > 0 && !ok {
-		return fmt.Errorf("layout.spec.defaultTab %q does not match the name of any tab", t.DefaultTab)
+	if t.DefaultTab != nil {
+		if len(*t.DefaultTab) == 0 {
+			return fmt.Errorf("layout.spec.defaultTab cannot be empty, omit it to show the first tab")
+		}
+		if _, ok := tabIndexByName[*t.DefaultTab]; !ok {
+			return fmt.Errorf("layout.spec.defaultTab %q does not match the name of any tab", *t.DefaultTab)
+		}
 	}
 	return nil
 }
@@ -418,6 +422,21 @@ func (d *Layout) unmarshal(unmarshal func(any) error, staticMarshal func(any) ([
 		d.Spec = spec
 	}
 	return nil
+}
+
+// renameTypeError replaces an internal decoding type by its public type in a JSON type error.
+// The internal type name must be unique in the package.
+func renameTypeError(err error, internal, public reflect.Type) error {
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		if typeErr.Struct == internal.Name() {
+			typeErr.Struct = public.Name()
+		}
+		if typeErr.Type == internal {
+			typeErr.Type = public
+		}
+	}
+	return err
 }
 
 // validateGridItems rejects items without content: a missing or null "content" leaves a nil pointer

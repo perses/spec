@@ -144,8 +144,7 @@ func (d *Spec) validate() error {
 	return validateTimezone(d.Timezone)
 }
 
-// validateLayouts checks the rules spanning the list of layouts: a Tabs layout organizes the whole dashboard,
-// so it must be the only layout.
+// validateLayouts checks that a Tabs layout is the only layout.
 func validateLayouts(layouts []Layout) error {
 	if len(layouts) < 2 {
 		return nil

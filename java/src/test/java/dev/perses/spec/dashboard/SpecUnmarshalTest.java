@@ -68,8 +68,7 @@ public class SpecUnmarshalTest {
         assertNull(details.display);
         assertTrue(details.layouts.isEmpty());
 
-        // Round trip of the typed model: serializing the TabLayoutSpec gives back the original spec. Null fields of the
-        // grid layouts are skipped, as they are absent from the input.
+        // Null fields are absent from the input, so they are skipped.
         ObjectMapper nonNullMapper = mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
         assertEquals(mapper.readTree(json).at("/layouts/0/spec"), nonNullMapper.valueToTree(tabsSpec));
     }
@@ -92,6 +91,19 @@ public class SpecUnmarshalTest {
         JsonMappingException e = assertThrows(JsonMappingException.class,
                 () -> mapper.readValue(nestedTabs, Layout.TabLayoutSpec.class));
         assertTrue(e.getMessage().contains("layout.kind must be \"Grid\", got \"Tabs\""), e.getMessage());
+    }
+
+    @Test
+    public void testTabLayoutSpecDefaults() throws Exception {
+        Layout.TabItem tab = new Layout.TabItem();
+        tab.name = "overview";
+        Layout.TabLayoutSpec spec = new Layout.TabLayoutSpec();
+        spec.tabs = List.of(tab);
+        assertEquals(mapper.readTree("{\"tabs\": [{\"name\": \"overview\", \"layouts\": []}]}"), mapper.valueToTree(spec));
+
+        Layout.TabLayoutSpec decoded = mapper.readValue("{\"tabs\": [{\"name\": \"overview\", \"layouts\": []}]}",
+                Layout.TabLayoutSpec.class);
+        assertNull(decoded.defaultTab);
     }
 
     @Test

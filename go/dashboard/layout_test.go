@@ -15,6 +15,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/perses/spec/go/common"
@@ -398,7 +399,7 @@ func TestUnmarshalJSONLayout(t *testing.T) {
 							Layouts: []GridLayout{},
 						},
 					},
-					DefaultTab: "second",
+					DefaultTab: new("second"),
 				},
 			},
 		},
@@ -941,7 +942,7 @@ spec:
 							Layouts: []GridLayout{},
 						},
 					},
-					DefaultTab: "second",
+					DefaultTab: new("second"),
 				},
 			},
 		},
@@ -1432,9 +1433,19 @@ func TestTabLayoutSpec(t *testing.T) {
 			{Name: "overview", Display: &common.Display{Name: "Overview"}, Layouts: []GridLayout{cpuGroup}},
 			{Name: "details", Layouts: []GridLayout{}},
 		},
-		DefaultTab: "details",
+		DefaultTab: new("details"),
 	}
 	jason := `{"defaultTab": "details", "tabs": [{"name": "overview", "display": {"name": "Overview"}, "layouts": [{"kind": "Grid", "spec": {"items": [{"x": 0, "y": 0, "width": 12, "height": 6, "content": {"$ref": "#/panels/cpu"}}]}}]}, {"name": "details", "layouts": []}]}`
+
+	// A field added to TabLayoutSpec or TabItem must be set here to be covered by the round trips.
+	t.Run("fixture sets every field", func(t *testing.T) {
+		for _, value := range []any{expected, expected.Tabs[0]} {
+			v := reflect.ValueOf(value)
+			for i := range v.NumField() {
+				assert.False(t, v.Field(i).IsZero(), "%s.%s is not set in the fixture", v.Type().Name(), v.Type().Field(i).Name)
+			}
+		}
+	})
 
 	t.Run("unmarshal and marshal JSON", func(t *testing.T) {
 		var result TabLayoutSpec
@@ -1455,6 +1466,21 @@ func TestTabLayoutSpec(t *testing.T) {
 		assert.NoError(t, yaml.Unmarshal(data, &roundTripped))
 		assert.Equal(t, expected, roundTripped)
 	})
+	t.Run("null defaultTab is unset and omitted", func(t *testing.T) {
+		want := TabLayoutSpec{Tabs: []TabItem{{Name: "a", Layouts: []GridLayout{}}}}
+		in := `{"defaultTab": null, "tabs": [{"name": "a", "layouts": []}]}`
+
+		var fromJSON TabLayoutSpec
+		assert.NoError(t, json.Unmarshal([]byte(in), &fromJSON))
+		assert.Equal(t, want, fromJSON)
+		var fromYAML TabLayoutSpec
+		assert.NoError(t, yaml.Unmarshal([]byte(in), &fromYAML))
+		assert.Equal(t, want, fromYAML)
+
+		data, err := json.Marshal(fromJSON)
+		assert.NoError(t, err)
+		assert.JSONEq(t, `{"tabs": [{"name": "a", "layouts": []}]}`, string(data))
+	})
 	t.Run("marshal a tab without layouts as an empty list", func(t *testing.T) {
 		spec := TabLayoutSpec{Tabs: []TabItem{{Name: "empty"}}}
 		want := TabLayoutSpec{Tabs: []TabItem{{Name: "empty", Layouts: []GridLayout{}}}}
@@ -1473,7 +1499,6 @@ func TestTabLayoutSpec(t *testing.T) {
 		assert.Equal(t, want, fromYAML)
 	})
 
-	// Decoding a TabLayoutSpec directly (not through Layout) must apply the same validation.
 	errorTestSuite := []struct {
 		title    string
 		jason    string
@@ -1514,6 +1539,11 @@ func TestTabLayoutSpec(t *testing.T) {
 			jason:    `{"defaultTab": "b", "tabs": [{"name": "a", "layouts": []}]}`,
 			errorMsg: `layout.spec.defaultTab "b" does not match the name of any tab`,
 		},
+		{
+			title:    "empty defaultTab",
+			jason:    `{"defaultTab": "", "tabs": [{"name": "a", "layouts": []}]}`,
+			errorMsg: "layout.spec.defaultTab cannot be empty, omit it to show the first tab",
+		},
 	}
 	for _, test := range errorTestSuite {
 		t.Run(test.title, func(t *testing.T) {
@@ -1521,6 +1551,45 @@ func TestTabLayoutSpec(t *testing.T) {
 			assert.EqualError(t, json.Unmarshal([]byte(test.jason), &result), test.errorMsg)
 			var yamlResult TabLayoutSpec
 			assert.EqualError(t, yaml.Unmarshal([]byte(test.jason), &yamlResult), test.errorMsg)
+		})
+	}
+
+	// Errors must not expose the internal decoding types.
+	jsonTypeErrorTestSuite := []struct {
+		title    string
+		jason    string
+		errorMsg string
+	}{
+		{
+			title:    "defaultTab as an index",
+			jason:    `{"defaultTab": 0, "tabs": [{"name": "a", "layouts": []}]}`,
+			errorMsg: "json: cannot unmarshal number into Go struct field TabLayoutSpec.defaultTab of type string",
+		},
+		{
+			title:    "tab name as a number",
+			jason:    `{"tabs": [{"name": 1, "layouts": []}]}`,
+			errorMsg: "json: cannot unmarshal number into Go struct field TabLayoutSpec.tabs.0.name of type string",
+		},
+		{
+			title:    "tabs as an object",
+			jason:    `{"tabs": {}}`,
+			errorMsg: "json: cannot unmarshal object into Go struct field TabLayoutSpec.tabs of type []dashboard.TabItem",
+		},
+		{
+			title:    "layout as a number",
+			jason:    `{"tabs": [{"name": "a", "layouts": [1]}]}`,
+			errorMsg: "json: cannot unmarshal number into Go value of type dashboard.GridLayout",
+		},
+		{
+			title:    "grid item position as a string",
+			jason:    `{"tabs": [{"name": "a", "layouts": [{"kind": "Grid", "spec": {"items": [{"x": "0"}]}}]}]}`,
+			errorMsg: "json: cannot unmarshal string into Go struct field GridLayout.spec.items.0.x of type int",
+		},
+	}
+	for _, test := range jsonTypeErrorTestSuite {
+		t.Run(test.title, func(t *testing.T) {
+			var result TabLayoutSpec
+			assert.EqualError(t, json.Unmarshal([]byte(test.jason), &result), test.errorMsg)
 		})
 	}
 }

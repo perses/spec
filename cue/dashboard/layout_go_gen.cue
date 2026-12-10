@@ -83,9 +83,7 @@ import "github.com/perses/spec/cue/common"
 	repeatVariable?: string @go(RepeatVariable)
 }
 
-// GridLayout is a layout that can only be of kind Grid. It has the same JSON/YAML representation as a Layout of
-// kind Grid, and is used where no other kind of layout is allowed, such as inside a tab.
-// Kind is always marshalled as "Grid", so it doesn't need to be set when building a GridLayout in code.
+// GridLayout is a Layout restricted to kind Grid, used inside a tab. Kind is always marshalled as "Grid".
 #GridLayout: _
 
 #TabItem: _

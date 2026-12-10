@@ -39,7 +39,7 @@ import (
 	panels: {
 		[string]: #Panel @go(Panels)
 	}
-	// Either a list of Grid layouts, or a single Tabs layout organizing the whole dashboard.
+	// Grid layouts, or a single Tabs layout.
 	layouts:          [...#GridLayout] | [#TabsLayout] @go(Layouts,[]Layout)
 	duration:         common.#DurationString | *"1h"   @go(Duration)
 	refreshInterval?: common.#DurationString           @go(RefreshInterval)

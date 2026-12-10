@@ -42,6 +42,17 @@ tabsDashboard: #Spec & {
 	layouts:  [tabsLayout]
 	duration: "1h"
 }
+tabsLayoutWithoutDefaultTab: #Layout & {
+	kind: "Tabs"
+	spec: tabs: [{name: "overview", layouts: []}]
+}
+tabsLayoutWithNullDefaultTab: #Layout & {
+	kind: "Tabs"
+	spec: {
+		defaultTab: null
+		tabs: [{name: "overview", layouts: []}]
+	}
+}
 gridDashboard: #Spec & {
 	panels:   {}
 	layouts:  [gridLayout, gridLayout]
