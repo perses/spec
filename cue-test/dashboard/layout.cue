@@ -19,10 +19,44 @@ gridLayout: #Layout & {
 }
 tabsLayout: #Layout & {
 	kind: "Tabs"
-	spec: tabs: [{
-		name: "Overview"
-		items: [{x: 0, y: 0, width: 12, height: 6, content: {"$ref": "#/panels/cpu"}}]
-	}]
+	spec: {
+		defaultTab: "details"
+		tabs: [{
+			name: "overview"
+			display: name: "Overview"
+			layouts: [{
+				kind: "Grid"
+				spec: {
+					display: title: "CPU"
+					items: [{x: 0, y: 0, width: 12, height: 6, content: {"$ref": "#/panels/cpu"}}]
+				}
+			}]
+		}, {
+			name:    "details"
+			layouts: []
+		}]
+	}
+}
+tabsDashboard: #Spec & {
+	panels:   {}
+	layouts:  [tabsLayout]
+	duration: "1h"
+}
+tabsLayoutWithoutDefaultTab: #Layout & {
+	kind: "Tabs"
+	spec: tabs: [{name: "overview", layouts: []}]
+}
+tabsLayoutWithNullDefaultTab: #Layout & {
+	kind: "Tabs"
+	spec: {
+		defaultTab: null
+		tabs: [{name: "overview", layouts: []}]
+	}
+}
+gridDashboard: #Spec & {
+	panels:   {}
+	layouts:  [gridLayout, gridLayout]
+	duration: "1h"
 }
 wideGridLayout: #Layout & {
 	kind: "Grid"

@@ -13,6 +13,8 @@
 
 package dev.perses.spec.dashboard;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import dev.perses.spec.dashboard.panel.Link;
@@ -47,6 +49,61 @@ public class SpecUnmarshalTest {
         Layout layout = d.layouts.get(0);
         assertEquals(Layout.LayoutKind.Tabs, layout.kind);
         assertNotNull(layout.spec);
+
+        Layout.TabLayoutSpec tabsSpec = mapper.convertValue(layout.spec, Layout.TabLayoutSpec.class);
+        assertEquals("overview", tabsSpec.defaultTab);
+        assertEquals(2, tabsSpec.tabs.size());
+
+        Layout.TabItem overview = tabsSpec.tabs.get(0);
+        assertEquals("overview", overview.name);
+        assertEquals("Overview", overview.display.name);
+        assertEquals(1, overview.layouts.size());
+        assertEquals(Layout.LayoutKind.Grid, overview.layouts.get(0).getKind());
+        Layout.GridLayoutSpec cpuGroup = overview.layouts.get(0).spec;
+        assertEquals("CPU", cpuGroup.display.title);
+        assertEquals("#/spec/panels/cpu", cpuGroup.items.get(0).content.ref);
+
+        Layout.TabItem details = tabsSpec.tabs.get(1);
+        assertEquals("details", details.name);
+        assertNull(details.display);
+        assertTrue(details.layouts.isEmpty());
+
+        // Null fields are absent from the input, so they are skipped.
+        ObjectMapper nonNullMapper = mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+        assertEquals(mapper.readTree(json).at("/layouts/0/spec"), nonNullMapper.valueToTree(tabsSpec));
+    }
+
+    @Test
+    public void testGridLayoutKindIsAlwaysGrid() throws Exception {
+        Layout.GridLayoutSpec spec = new Layout.GridLayoutSpec();
+        spec.items = List.of();
+        assertEquals(mapper.readTree("{\"kind\": \"Grid\", \"spec\": {\"items\": []}}"),
+                mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
+                        .valueToTree(new Layout.GridLayout(spec)));
+
+        String nestedTabs = """
+                {
+                  "tabs": [
+                    {"name": "outer", "layouts": [{"kind": "Tabs", "spec": {"tabs": []}}]}
+                  ]
+                }
+                """;
+        JsonMappingException e = assertThrows(JsonMappingException.class,
+                () -> mapper.readValue(nestedTabs, Layout.TabLayoutSpec.class));
+        assertTrue(e.getMessage().contains("layout.kind must be \"Grid\", got \"Tabs\""), e.getMessage());
+    }
+
+    @Test
+    public void testTabLayoutSpecDefaults() throws Exception {
+        Layout.TabItem tab = new Layout.TabItem();
+        tab.name = "overview";
+        Layout.TabLayoutSpec spec = new Layout.TabLayoutSpec();
+        spec.tabs = List.of(tab);
+        assertEquals(mapper.readTree("{\"tabs\": [{\"name\": \"overview\", \"layouts\": []}]}"), mapper.valueToTree(spec));
+
+        Layout.TabLayoutSpec decoded = mapper.readValue("{\"tabs\": [{\"name\": \"overview\", \"layouts\": []}]}",
+                Layout.TabLayoutSpec.class);
+        assertNull(decoded.defaultTab);
     }
 
     @Test

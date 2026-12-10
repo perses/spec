@@ -11,6 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import type { Display } from '../common';
 import type { PanelRef } from './panel';
 
 export type LayoutDefinition = GridDefinition | TabDefinition;
@@ -53,21 +54,21 @@ export interface GridItemDefinition {
   repeatVariable?: RepeatVariable;
 }
 
+/** A Tabs layout must be the only layout of a dashboard. */
 export interface TabDefinition {
   kind: 'Tabs';
   spec: {
-    display?: {
-      title: string;
-      collapse?: {
-        open: boolean;
-      };
-    };
-    tabs: TabItemDefinition[];
-    defaultTab?: number;
+    tabs: [TabItemDefinition, ...TabItemDefinition[]];
+    /** Name of the tab shown by default. When not set, the first tab is shown. */
+    defaultTab?: string;
   };
 }
 
 export interface TabItemDefinition {
+  /** Unique within the Tabs layout. */
   name: string;
-  items: GridItemDefinition[];
+  /** Shown in the tab bar. `name` is used when not set. */
+  display?: Display;
+  /** Can be empty. */
+  layouts: GridDefinition[];
 }

@@ -14,7 +14,7 @@
 import type { Display, DurationString } from '../common';
 import type { DatasourceSpec } from '../datasource';
 import type { AnnotationSpec } from './annotation';
-import type { LayoutDefinition } from './layout';
+import type { GridDefinition, TabDefinition } from './layout';
 import type { Link } from './link';
 import type { PanelDefinition } from './panel';
 import type { VariableDefinition } from './variable';
@@ -26,7 +26,7 @@ export interface DashboardSpec {
   duration: DurationString;
   refreshInterval?: DurationString;
   variables: VariableDefinition[];
-  layouts: LayoutDefinition[];
+  layouts: GridDefinition[] | [TabDefinition];
   panels: Record<string, PanelDefinition>;
   timezone?: string;
   links?: Link[];

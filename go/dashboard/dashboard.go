@@ -133,10 +133,26 @@ func (d *Spec) validate() error {
 	if len(d.Duration) == 0 {
 		d.Duration = "1h"
 	}
+	if err := validateLayouts(d.Layouts); err != nil {
+		return err
+	}
 	for i, link := range d.Links {
 		if link.Placement == LinkPlacementData {
 			return fmt.Errorf("dashboard links[%d] placement %q is only valid on a panel link", i, link.Placement)
 		}
 	}
 	return validateTimezone(d.Timezone)
+}
+
+// validateLayouts checks that a Tabs layout is the only layout.
+func validateLayouts(layouts []Layout) error {
+	if len(layouts) < 2 {
+		return nil
+	}
+	for i, layout := range layouts {
+		if layout.Kind == KindTabLayout {
+			return fmt.Errorf("layouts[%d]: a Tabs layout must be the only layout of the dashboard", i)
+		}
+	}
+	return nil
 }

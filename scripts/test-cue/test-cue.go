@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 )
@@ -25,10 +26,15 @@ import (
 // This script validates CUE schema packages against their corresponding test packages.
 // It merges all .cue files within each package directory to properly handle imports and
 // package-level definitions.
+//
+// Each file of the optional invalid/ subdirectory of a test package is a negative test: it is vetted alone with the
+// schema package and must be rejected with an error containing the message declared by its "// expect-error:" comment.
 
 const (
-	schemasDir = "cue"
-	testDir    = "cue-test"
+	schemasDir        = "cue"
+	testDir           = "cue-test"
+	invalidDir        = "invalid"
+	expectErrorPrefix = "// expect-error:"
 )
 
 // dirsInScope specifies which subdirectories under cue/ to validate
@@ -61,6 +67,19 @@ func findPackages(basePath string, dirInScope string) ([]string, error) {
 	return packages, err
 }
 
+// relToSchemasDir returns the paths of the given files relative to schemasDir, where the cue commands are run.
+func relToSchemasDir(files []string) ([]string, error) {
+	relFiles := make([]string, 0, len(files))
+	for _, f := range files {
+		rel, err := filepath.Rel(schemasDir, f)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get relative path for %s: %w", f, err)
+		}
+		relFiles = append(relFiles, rel)
+	}
+	return relFiles, nil
+}
+
 // vetPackage validates CUE files in schemaDir against test files in testDir.
 // It collects all .cue files from both directories and runs `cue vet` on them together,
 // allowing CUE to merge files in the same package and resolve imports properly.
@@ -79,24 +98,16 @@ func vetPackage(schemaDir, testDir string) error {
 	}
 
 	// Build command args with paths relative to schemasDir (cue/)
-	args := []string{"vet"}
-	for _, f := range schemaFiles {
-		rel, err := filepath.Rel(schemasDir, f)
-		if err != nil {
-			return fmt.Errorf("failed to get relative path for %s: %w", f, err)
-		}
-		args = append(args, rel)
+	schemaArgs, err := relToSchemasDir(schemaFiles)
+	if err != nil {
+		return err
 	}
-	for _, f := range testFiles {
-		// testFiles are in ../cue-test relative to schemasDir
-		rel, err := filepath.Rel(schemasDir, f)
-		if err != nil {
-			return fmt.Errorf("failed to get relative path for %s: %w", f, err)
-		}
-		args = append(args, rel)
+	testArgs, err := relToSchemasDir(testFiles)
+	if err != nil {
+		return err
 	}
 
-	cmd := exec.Command("cue", args...)
+	cmd := exec.Command("cue", append(append([]string{"vet"}, schemaArgs...), testArgs...)...)
 	cmd.Dir = schemasDir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -105,7 +116,56 @@ func vetPackage(schemaDir, testDir string) error {
 		return fmt.Errorf("failed to validate %s: %w", schemaDir, err)
 	}
 
+	return vetInvalidFixtures(schemaArgs, filepath.Join(testDir, invalidDir))
+}
+
+// vetInvalidFixtures checks that every file of invalidTestDir is rejected by the schema files, with an error
+// containing the message declared by the "// expect-error:" comment of the file. Values must be concrete (-c), so
+// that missing required fields are reported too.
+func vetInvalidFixtures(schemaArgs []string, invalidTestDir string) error {
+	invalidFiles, err := filepath.Glob(filepath.Join(invalidTestDir, "*.cue"))
+	if err != nil {
+		return fmt.Errorf("failed to glob invalid test files: %w", err)
+	}
+	invalidArgs, err := relToSchemasDir(invalidFiles)
+	if err != nil {
+		return err
+	}
+	var failures []string
+	for i, f := range invalidFiles {
+		expectedError, err := readExpectedError(f)
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command("cue", append(append([]string{"vet", "-c"}, schemaArgs...), invalidArgs[i])...)
+		cmd.Dir = schemasDir
+		output, err := cmd.CombinedOutput()
+		switch {
+		case err == nil:
+			failures = append(failures, fmt.Sprintf("%s: expected an error containing %q, but it is valid", f, expectedError))
+		case !strings.Contains(string(output), expectedError):
+			failures = append(failures, fmt.Sprintf("%s: expected an error containing %q, got:\n%s", f, expectedError, output))
+		default:
+			logrus.Debugf("%s is rejected as expected", f)
+		}
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("invalid test files not rejected as expected:\n%s", strings.Join(failures, "\n"))
+	}
 	return nil
+}
+
+func readExpectedError(file string) (string, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("failed to read %s: %w", file, err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if expectedError, ok := strings.CutPrefix(line, expectErrorPrefix); ok && len(strings.TrimSpace(expectedError)) > 0 {
+			return strings.TrimSpace(expectedError), nil
+		}
+	}
+	return "", fmt.Errorf("%s: missing %q comment declaring the expected error", file, expectErrorPrefix)
 }
 
 func validateCueSchemas() error {

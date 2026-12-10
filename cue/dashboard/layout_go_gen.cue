@@ -83,31 +83,12 @@ import "github.com/perses/spec/cue/common"
 	repeatVariable?: string @go(RepeatVariable)
 }
 
-#TabItem: {
-	// Display name of the tab shown in the tab bar.
-	name: string @go(Name)
+// GridLayout is a Layout restricted to kind Grid, used inside a tab. Kind is always marshalled as "Grid".
+#GridLayout: _
 
-	// The grid layout items within this tab.
-	items: [...#GridItem] @go(Items,[]GridItem)
-}
+#TabItem: _
 
-#TabLayoutDisplay: {
-	title: string @go(Title)
-
-	// If Collapse is defined, the tab group will be rendered in a collapsible container.
-	// If not defined, the tab group will be rendered expanded without the ability to collapse it.
-	collapse?: null | #GridLayoutCollapse @go(Collapse,*GridLayoutCollapse)
-}
-
-#TabLayoutSpec: {
-	display?: null | #TabLayoutDisplay @go(Display,*TabLayoutDisplay)
-
-	// Ordered list of tabs. The first tab (or defaultTab index) is shown by default.
-	tabs: [...#TabItem] @go(Tabs,[]TabItem)
-
-	// Zero-based index of the tab to show by default. Defaults to 0.
-	defaultTab?: int @go(DefaultTab)
-}
+#TabLayoutSpec: _
 
 #LayoutSpec: _
 

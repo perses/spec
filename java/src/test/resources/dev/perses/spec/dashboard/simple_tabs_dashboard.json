@@ -10,33 +10,40 @@
     {
       "kind": "Tabs",
       "spec": {
-        "display": {
-          "title": "My Tabs",
-          "collapse": {
-            "open": true
-          }
-        },
         "tabs": [
           {
-            "name": "Overview",
-            "items": [
+            "name": "overview",
+            "display": {
+              "name": "Overview"
+            },
+            "layouts": [
               {
-                "x": 0,
-                "y": 0,
-                "width": 12,
-                "height": 4,
-                "content": {
-                  "$ref": "#/spec/panels/cpu"
+                "kind": "Grid",
+                "spec": {
+                  "display": {
+                    "title": "CPU"
+                  },
+                  "items": [
+                    {
+                      "x": 0,
+                      "y": 0,
+                      "width": 12,
+                      "height": 4,
+                      "content": {
+                        "$ref": "#/spec/panels/cpu"
+                      }
+                    }
+                  ]
                 }
               }
             ]
           },
           {
-            "name": "Details",
-            "items": []
+            "name": "details",
+            "layouts": []
           }
         ],
-        "defaultTab": 0
+        "defaultTab": "overview"
       }
     }
   ],

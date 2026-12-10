@@ -21,7 +21,11 @@
 
 package dashboard
 
-import "github.com/perses/spec/cue/common"
+import (
+	"list"
+
+	"github.com/perses/spec/cue/common"
+)
 
 #LayoutKind: #enumLayoutKind
 
@@ -41,7 +45,32 @@ import "github.com/perses/spec/cue/common"
 
 #LayoutSpec: #GridLayoutSpec | #TabLayoutSpec
 
-#Layout: {
-	kind: #LayoutKind @go(Kind)
-	spec: #LayoutSpec @go(Spec)
+#GridLayout: {
+	kind: "Grid"          @go(Kind)
+	spec: #GridLayoutSpec @go(Spec)
+}
+
+#TabsLayout: {
+	kind: "Tabs"         @go(Kind)
+	spec: #TabLayoutSpec @go(Spec)
+}
+
+#Layout: #GridLayout | #TabsLayout
+
+#TabItem: {
+	// Unique within the Tabs layout.
+	name:     common.#ID              @go(Name)
+	display?: null | common.#Display @go(Display,*common.Display)
+	// Required, but can be empty.
+	layouts!: [...#GridLayout] @go(Layouts,[]GridLayout)
+}
+
+#TabLayoutSpec: {
+	tabs!: [#TabItem, ...#TabItem] @go(Tabs,[]TabItem)
+	// When not set, the first tab is shown.
+	defaultTab?: null | common.#ID @go(DefaultTab,*string)
+	_uniqueTabNames: {for i, tab in tabs {(tab.name): i}}
+	if (defaultTab & string) != _|_ {
+		_defaultTabExists: true & list.Contains([for tab in tabs {tab.name}], defaultTab)
+	}
 }

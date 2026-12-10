@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { DashboardSelector, DashboardSpec } from './dashboard';
+import type { GridDefinition, TabDefinition } from './layout';
 
 // A realistic JSON payload exercising every field of DashboardSpec, mirroring the style of
 // the Go unmarshalling tests (see go/dashboard/panel_test.go): a JSON string is parsed, and the
@@ -205,6 +206,89 @@ describe('DashboardSpec JSON representation', () => {
     expect(spec.refreshInterval).toBeUndefined();
     expect(spec.timezone).toBeUndefined();
     expect(spec.links).toBeUndefined();
+  });
+
+  it('unmarshals and round-trips a dashboard organized in tabs', () => {
+    const tabsJSON = `{
+      "duration": "1h",
+      "variables": [],
+      "panels": {},
+      "layouts": [
+        {
+          "kind": "Tabs",
+          "spec": {
+            "defaultTab": "details",
+            "tabs": [
+              {
+                "name": "overview",
+                "display": { "name": "Overview" },
+                "layouts": [
+                  {
+                    "kind": "Grid",
+                    "spec": {
+                      "display": { "title": "CPU" },
+                      "items": [{ "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/cpuUsage" } }]
+                    }
+                  }
+                ]
+              },
+              { "name": "details", "layouts": [] }
+            ]
+          }
+        }
+      ]
+    }`;
+
+    const expectedTabsSpec: DashboardSpec = {
+      duration: '1h',
+      variables: [],
+      panels: {},
+      layouts: [
+        {
+          kind: 'Tabs',
+          spec: {
+            defaultTab: 'details',
+            tabs: [
+              {
+                name: 'overview',
+                display: { name: 'Overview' },
+                layouts: [
+                  {
+                    kind: 'Grid',
+                    spec: {
+                      display: { title: 'CPU' },
+                      items: [{ x: 0, y: 0, width: 12, height: 6, content: { $ref: '#/spec/panels/cpuUsage' } }],
+                    },
+                  },
+                ],
+              },
+              { name: 'details', layouts: [] },
+            ],
+          },
+        },
+      ],
+    };
+
+    const spec = JSON.parse(tabsJSON) as DashboardSpec;
+    expect(spec).toEqual(expectedTabsSpec);
+    expect(JSON.parse(JSON.stringify(spec))).toEqual(JSON.parse(tabsJSON));
+  });
+
+  it('only accepts Grid layouts or a single Tabs layout (checked by the type-check)', () => {
+    const grid: GridDefinition = { kind: 'Grid', spec: { items: [] } };
+    const tabs: TabDefinition = { kind: 'Tabs', spec: { tabs: [{ name: 'overview', layouts: [grid] }] } };
+
+    const valid: Array<DashboardSpec['layouts']> = [[], [grid, grid], [tabs]];
+    // @ts-expect-error a Tabs layout cannot be mixed with Grid layouts
+    const mixed: DashboardSpec['layouts'] = [grid, tabs];
+    // @ts-expect-error a dashboard has at most one Tabs layout
+    const twoTabs: DashboardSpec['layouts'] = [tabs, tabs];
+    // @ts-expect-error a Tabs layout has at least one tab
+    const noTab: TabDefinition = { kind: 'Tabs', spec: { tabs: [] } };
+    // @ts-expect-error only Grid layouts are allowed inside a tab
+    const nestedTabs: TabDefinition = { kind: 'Tabs', spec: { tabs: [{ name: 'outer', layouts: [tabs] }] } };
+
+    expect([valid, mixed, twoTabs, noTab, nestedTabs]).toHaveLength(5);
   });
 });
 
