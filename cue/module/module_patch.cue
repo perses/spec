@@ -17,11 +17,11 @@ import "github.com/perses/spec/cue/plugin"
 
 #Plugin: {
 	kind: plugin.#enumKind @go(plugin.Kind)
-	spec: #PluginSpec @go(PluginSpec)
+	spec: #PluginSpec      @go(PluginSpec)
 }
 
 #Module: {
-	metadata?: #Metadata @go(Metadata)
-	schemasPath: string @go(SchemasPath)
-	plugins:   [#Plugin] @go(Plugins)
+	metadata?:   #Metadata @go(Metadata)
+	schemasPath: string    @go(SchemasPath)
+	plugins:     [#Plugin] @go(Plugins)
 }

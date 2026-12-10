@@ -22,7 +22,7 @@
 package variable
 
 #DefaultValue: {
-	singleValue: string @go(SingleValue)
+	singleValue: string      @go(SingleValue)
 	sliceValues: [...string] @go(SliceValues)
 }
 

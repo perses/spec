@@ -14,8 +14,8 @@ import (
 
 #enumDriver:
 	#DriverMySQL |
-	#DriverMariaDB |
-	#DriverPostgreSQL
+		#DriverMariaDB |
+		#DriverPostgreSQL
 
 #DriverMySQL:      #Driver & "mysql"
 #DriverMariaDB:    #Driver & "mariadb"
@@ -26,11 +26,11 @@ import (
 
 #enumSSLMode:
 	#SSLModeDisable |
-	#SSLModeAllow |
-	#SSLModePreferable |
-	#SSLModeRequire |
-	#SSLModeVerifyFull |
-	#SSLModeVerifyCA
+		#SSLModeAllow |
+		#SSLModePreferable |
+		#SSLModeRequire |
+		#SSLModeVerifyFull |
+		#SSLModeVerifyCA
 
 #SSLModeDisable:    #SSLMode & "disable"
 #SSLModeAllow:      #SSLMode & "allow"
@@ -40,7 +40,7 @@ import (
 #SSLModeVerifyCA:   #SSLMode & "verify-ca"
 
 #MySQLConfig: {
-	params?: {[string]: string} @go(Params,map[string]string)
+	params?:           {[string]: string}     @go(Params,map[string]string)
 	maxAllowedPacket?: int                    @go(MaxAllowedPacket)
 	timeout?:          common.#DurationString @go(Timeout)
 	readTimeout?:      common.#DurationString @go(ReadTimeout)

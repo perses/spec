@@ -25,12 +25,12 @@ import "github.com/perses/spec/cue/dashboard/variable"
 
 #TextVariableSpec: {
 	name: string @go(Name)
-	variable.#TextSpec
+	variable.#TextSpec...
 }
 
 #ListVariableSpec: {
 	name: string @go(Name)
-	variable.#ListSpec
+	variable.#ListSpec...
 }
 
 #Variable: {

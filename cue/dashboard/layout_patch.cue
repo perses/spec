@@ -59,7 +59,7 @@ import (
 
 #TabItem: {
 	// Unique within the Tabs layout.
-	name:     common.#ID              @go(Name)
+	name:     common.#ID             @go(Name)
 	display?: null | common.#Display @go(Display,*common.Display)
 	// Required, but can be empty.
 	layouts!: [...#GridLayout] @go(Layouts,[]GridLayout)
@@ -68,7 +68,7 @@ import (
 #TabLayoutSpec: {
 	tabs!: [#TabItem, ...#TabItem] @go(Tabs,[]TabItem)
 	// When not set, the first tab is shown.
-	defaultTab?: null | common.#ID @go(DefaultTab,*string)
+	defaultTab?:     null | common.#ID @go(DefaultTab,*string)
 	_uniqueTabNames: {for i, tab in tabs {(tab.name): i}}
 	if (defaultTab & string) != _|_ {
 		_defaultTabExists: true & list.Contains([for tab in tabs {tab.name}], defaultTab)
