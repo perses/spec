@@ -8,7 +8,7 @@ package variable
 
 #enumKind:
 	#KindText |
-	#KindList
+		#KindList
 
 #KindText: #Kind & "TextVariable"
 #KindList: #Kind & "ListVariable"

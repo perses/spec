@@ -19,6 +19,6 @@ import (
 	"github.com/perses/spec/cue/datasource/proxy/http"
 )
 
-#SQLDatasourceSpec: { proxy: sql.#Proxy }
+#SQLDatasourceSpec: {proxy: sql.#Proxy}
 
-#HTTPDatasourceSpec: { directUrl: common.#URL } | { proxy: http.#Proxy }
+#HTTPDatasourceSpec: {directUrl: common.#URL} | {proxy: http.#Proxy}

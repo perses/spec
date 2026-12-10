@@ -19,7 +19,7 @@ package dashboard
 
 #enumLinkPlacement:
 	#LinkPlacementHeader |
-	#LinkPlacementData
+		#LinkPlacementData
 
 #LinkPlacementHeader: #LinkPlacement & "header"
 #LinkPlacementData:   #LinkPlacement & "data"

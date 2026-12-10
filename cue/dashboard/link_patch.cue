@@ -32,12 +32,12 @@ import "strings"
 #maxTagRunes: 50
 
 #Link: {
-	name?:            string @go(Name)
-	url?:             string @go(URL)
-	tooltip?:         string @go(Tooltip)
-	renderVariables?: bool   @go(RenderVariables)
-	targetBlank?:     bool   @go(TargetBlank)
-	tags?: null | ([...!~#blank] & list.MaxItems(#maxTags)) @go(Tags,[]string)
+	name?:            string                                           @go(Name)
+	url?:             string                                           @go(URL)
+	tooltip?:         string                                           @go(Tooltip)
+	renderVariables?: bool                                             @go(RenderVariables)
+	targetBlank?:     bool                                             @go(TargetBlank)
+	tags?:            null | ([...!~#blank] & list.MaxItems(#maxTags)) @go(Tags,[]string)
 	// Both kinds copy every current variable. A name the destination does not declare is ignored.
 	keepTime?:         bool @go(KeepTime)
 	includeVariables?: bool @go(IncludeVariables)
@@ -45,8 +45,8 @@ import "strings"
 	placement?: #LinkPlacement @go(Placement)
 	if tags != _|_ if tags != null if len(tags) > 0 {
 		// strings.Count(s, "") is one more than the number of Unicode code points.
-		_tooLong: [ for tag in tags if strings.Count(strings.TrimSpace(tag), "")-1 > #maxTagRunes {tag}] & []
-		name: !~#blank
+		_tooLong: [for tag in tags if strings.Count(strings.TrimSpace(tag), "")-1 > #maxTagRunes {tag}] & []
+		name:     !~#blank
 		// A tag menu has no URL. renderVariables only interpolates $var inside a URL.
 		url?: =~#blank
 		if renderVariables != _|_ if renderVariables == true {

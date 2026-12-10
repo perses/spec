@@ -4,7 +4,7 @@
 
 package variable
 
-import plugin_9 "github.com/perses/spec/cue/plugin"
+import plugin_1 "github.com/perses/spec/cue/plugin"
 
 #DefaultValue: _
 
@@ -12,12 +12,12 @@ import plugin_9 "github.com/perses/spec/cue/plugin"
 
 #enumSort:
 	#SortNone |
-	#SortAlphabeticalAsc |
-	#SortAlphabeticalDesc |
-	#SortNumericalAsc |
-	#SortNumericalDesc |
-	#SortAlphabeticalCaseInsensitiveAsc |
-	#SortAlphabeticalCaseInsensitiveDesc
+		#SortAlphabeticalAsc |
+		#SortAlphabeticalDesc |
+		#SortNumericalAsc |
+		#SortNumericalDesc |
+		#SortAlphabeticalCaseInsensitiveAsc |
+		#SortAlphabeticalCaseInsensitiveDesc
 
 #SortNone:                            #Sort & "none"
 #SortAlphabeticalAsc:                 #Sort & "alphabetical-asc"
@@ -48,5 +48,5 @@ import plugin_9 "github.com/perses/spec/cue/plugin"
 
 	// Sort method to apply when rendering the list of values
 	sort?:  null | #Sort     @go(Sort,*Sort)
-	plugin: plugin_9.#Plugin @go(Plugin)
+	plugin: plugin_1.#Plugin @go(Plugin)
 }

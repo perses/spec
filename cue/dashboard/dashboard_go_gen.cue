@@ -4,7 +4,7 @@
 
 package dashboard
 
-import plugin_9 "github.com/perses/spec/cue/plugin"
+import plugin_1 "github.com/perses/spec/cue/plugin"
 
 #PanelDisplay: {
 	name?:        string @go(Name)
@@ -12,10 +12,10 @@ import plugin_9 "github.com/perses/spec/cue/plugin"
 }
 
 #PanelSpec: {
-	display?: null | #PanelDisplay @go(Display,*PanelDisplay)
-	plugin:   plugin_9.#Plugin     @go(Plugin)
-	queries?: [...#Query] @go(Queries,[]Query)
-	links?: [...#Link] @go(Links,[]Link)
+	display?:     null | #PanelDisplay @go(Display,*PanelDisplay)
+	plugin:       plugin_1.#Plugin     @go(Plugin)
+	queries?:     [...#Query]          @go(Queries,[]Query)
+	links?:       [...#Link]           @go(Links,[]Link)
 	annotations?: [...#AnnotationSpec] @go(Annotations,[]AnnotationSpec)
 }
 
@@ -31,7 +31,7 @@ import plugin_9 "github.com/perses/spec/cue/plugin"
 
 #QuerySpec: {
 	name?:  string           @go(Name)
-	plugin: plugin_9.#Plugin @go(Plugin)
+	plugin: plugin_1.#Plugin @go(Plugin)
 }
 
 #Spec: _

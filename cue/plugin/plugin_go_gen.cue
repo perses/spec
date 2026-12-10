@@ -11,18 +11,18 @@ package plugin
 
 #enumKind:
 	#KindVariable |
-	#KindDatasource |
-	#KindPanel |
-	#KindTimeSeriesQuery |
-	#KindTraceQuery |
-	#KindProfileQuery |
-	#KindLogQuery |
-	#KindQuery |
-	#KindAlertsQuery |
-	#KindSilencesQuery |
-	#KindJsonQuery |
-	#KindExplore |
-	#KindAnnotation
+		#KindDatasource |
+		#KindPanel |
+		#KindTimeSeriesQuery |
+		#KindTraceQuery |
+		#KindProfileQuery |
+		#KindLogQuery |
+		#KindQuery |
+		#KindAlertsQuery |
+		#KindSilencesQuery |
+		#KindJsonQuery |
+		#KindExplore |
+		#KindAnnotation
 
 #KindVariable:        #Kind & "Variable"
 #KindDatasource:      #Kind & "Datasource"
@@ -39,6 +39,7 @@ package plugin
 #KindAnnotation:      #Kind & "Annotation"
 
 #Metadata: {
+
 	// Version is optional. If not provided, it means the latest version available in the Perses instance.
 	// Version needs to follow the semantic versioning format (e.g., "1.0.0" or "v1.0.0")
 	version?: string @go(Version)

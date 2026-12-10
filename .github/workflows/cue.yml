@@ -26,7 +26,7 @@ jobs:
         with:
           enable_go: true
           enable_cue: true
-          cue_version: "v0.16.1"
+          cue_version: "v0.18.0"
       - name: generate .cue model files
         run: make cue-gen
       - name: check for changes
@@ -48,7 +48,7 @@ jobs:
         with:
           enable_go: true
           enable_cue: true
-          cue_version: "v0.16.1"
+          cue_version: "v0.18.0"
       - name: check that CUE schemas evaluate correctly
         run: make cue-eval
       - name: run the unit tests for CUE schemas
@@ -66,7 +66,7 @@ jobs:
         with:
           enable_go: true
           enable_cue: true
-          cue_version: "v0.16.1"
+          cue_version: "v0.18.0"
       - name: Login to Central Registry # to allow publishing the module
         run: cue login --token=${{ secrets.CUE_REG_TOKEN }}
       - name: Publish the module

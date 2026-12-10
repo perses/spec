@@ -6,7 +6,7 @@ package datasource
 
 import (
 	"github.com/perses/spec/cue/common"
-	plugin_9 "github.com/perses/spec/cue/plugin"
+	plugin_1 "github.com/perses/spec/cue/plugin"
 )
 
 #Spec: {
@@ -15,7 +15,7 @@ import (
 
 	// Plugin will contain the datasource configuration.
 	// The data typed is available in Cue.
-	plugin: plugin_9.#Plugin @go(Plugin)
+	plugin: plugin_1.#Plugin @go(Plugin)
 }
 
 // HTTPDatasourceSpec is the struct that can be used to define an HTTP Datasource plugin.

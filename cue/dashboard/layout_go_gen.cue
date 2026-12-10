@@ -10,7 +10,7 @@ import "github.com/perses/spec/cue/common"
 
 #enumLayoutKind:
 	#KindGridLayout |
-	#KindTabLayout
+		#KindTabLayout
 
 #KindGridLayout: #LayoutKind & "Grid"
 #KindTabLayout:  #LayoutKind & "Tabs"
@@ -19,7 +19,7 @@ import "github.com/perses/spec/cue/common"
 
 #enumRepeatVariableAlignment:
 	#RepeatVariableAlignmentHorizontal |
-	#RepeatVariableAlignmentVertical
+		#RepeatVariableAlignmentVertical
 
 #RepeatVariableAlignmentHorizontal: #RepeatVariableAlignment & "horizontal"
 #RepeatVariableAlignmentVertical:   #RepeatVariableAlignment & "vertical"
@@ -39,17 +39,15 @@ import "github.com/perses/spec/cue/common"
 	repeatVariable?: null | #RepeatVariable @go(RepeatVariable,*RepeatVariable)
 }
 
-#GridLayoutCollapse: {
-	open: bool @go(Open)
-}
+#GridLayoutCollapse: open: bool @go(Open)
 
 #VisibilityOperator: _ // #enumVisibilityOperator
 
 #enumVisibilityOperator:
 	#VisibilityOperatorEquals |
-	#VisibilityOperatorNotEquals |
-	#VisibilityOperatorMatches |
-	#VisibilityOperatorNotMatches
+		#VisibilityOperatorNotEquals |
+		#VisibilityOperatorMatches |
+		#VisibilityOperatorNotMatches
 
 #VisibilityOperatorEquals:     #VisibilityOperator & "equals"
 #VisibilityOperatorNotEquals:  #VisibilityOperator & "notEquals"
@@ -63,7 +61,7 @@ import "github.com/perses/spec/cue/common"
 
 	// Defaults to equals.
 	operator?: #VisibilityOperator @go(Operator)
-	value: [...string] @go(Value,[]string)
+	value:     [...string]         @go(Value,[]string)
 }
 
 #GridLayoutDisplay: {
@@ -78,9 +76,9 @@ import "github.com/perses/spec/cue/common"
 }
 
 #GridLayoutSpec: {
-	display?: null | #GridLayoutDisplay @go(Display,*GridLayoutDisplay)
-	items: [...#GridItem] @go(Items,[]GridItem)
-	repeatVariable?: string @go(RepeatVariable)
+	display?:        null | #GridLayoutDisplay @go(Display,*GridLayoutDisplay)
+	items:           [...#GridItem]            @go(Items,[]GridItem)
+	repeatVariable?: string                    @go(RepeatVariable)
 }
 
 // GridLayout is a Layout restricted to kind Grid, used inside a tab. Kind is always marshalled as "Grid".
@@ -94,7 +92,7 @@ import "github.com/perses/spec/cue/common"
 
 _#tmpDashboardLayout: {
 	kind: #LayoutKind @go(Kind)
-	spec: {...} @go(Spec,map[string]any)
+	spec: {...}       @go(Spec,map[string]any)
 }
 
 #Layout: _
