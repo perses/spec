@@ -13,6 +13,7 @@
 
 import type { Definition, UnknownSpec } from '../../common';
 import type { AlertsData } from './alerts-data';
+import type { GraphData } from './graph-data';
 import type { JsonData } from './json-data';
 import type { LogData } from './log-data';
 import type { ProfileData } from './profile-data';
@@ -45,6 +46,7 @@ export interface QueryType {
   AlertsQuery: AlertsData;
   SilencesQuery: SilencesData;
   JsonQuery: JsonData;
+  GraphQuery: GraphData;
 }
 
 /**
@@ -60,6 +62,7 @@ export function isValidQueryPluginType(type: string): type is QueryPluginType {
     'AlertsQuery',
     'SilencesQuery',
     'JsonQuery',
+    'GraphQuery',
   ].includes(type as QueryPluginType);
 }
 
