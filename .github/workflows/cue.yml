@@ -6,9 +6,6 @@ on:
       - release/*
   pull_request:
   merge_group:
-  release:
-    types:
-      - published
 
 permissions:
   contents: read
@@ -56,22 +53,3 @@ jobs:
         run: make cue-eval
       - name: run the unit tests for CUE schemas
         run: make cue-test
-
-  publish-module:
-    name: "publish module to Central Registry"
-    runs-on: ubuntu-latest
-    if: ${{ github.event.release.tag_name }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - uses: perses/github-actions@v0.13.0
-      - uses: ./.github/perses-ci/actions/setup_environment
-        with:
-          enable_go: true
-          enable_cue: true
-          cue_version: "v0.18.0"
-      - name: Login to Central Registry # to allow publishing the module
-        run: cue login --token=${{ secrets.CUE_REG_TOKEN }}
-      - name: Publish the module
-        run: cue mod publish ${{ github.ref_name }}
-        working-directory: cue

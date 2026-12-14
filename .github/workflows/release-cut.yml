@@ -1,0 +1,108 @@
+name: release-cut
+# Step 1 of a release (see RELEASE.md): bumps the version files and opens or updates the release PR against main, as
+# the perses-release-bot GitHub App so that CI runs on it. It never tags nor publishes: a maintainer tags the merged
+# release PR with `make tag`. Runs in the `release-bot` environment, which only deploys from main and holds the App key.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the v prefix. Only betas for now (e.g. 0.4.0-beta.2)."
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-cut-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    name: "release cut"
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release-bot
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+      CUT_BY: ${{ github.triggering_actor }}
+    steps:
+      - name: create a token of the release bot
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "go.mod"
+          cache: false
+      - name: install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: "./ts/.nvmrc"
+          package-manager-cache: false
+      - name: check the version
+        run: make -s check-cut version="${VERSION}"
+      - name: bump the version files
+        run: |
+          make release-bump version="${VERSION}"
+          changed="$(git diff --name-only | sort | tr '\n' ' ')"
+          expected="java/pom.xml ts/package-lock.json ts/package.json "
+          if [[ "${changed}" != "${expected}" ]]; then
+            echo "::error::the bump changed '${changed}', expected '${expected}'"
+            exit 1
+          fi
+      - name: write the release PR description
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            make -s release-notes version="${VERSION}" commit=HEAD
+            echo
+            echo "---"
+            echo
+            echo "Opened by the [release cut](${RUN_URL}) run by @${CUT_BY}."
+            echo
+            echo "- Merging needs an approval from a maintainer other than @${CUT_BY} (\`release-review\` check)."
+            echo "- Nothing is published when this PR is merged: tag the merged commit with \`make tag version=${VERSION}\`"
+            echo "  and push the tag (see RELEASE.md)."
+            echo "- The release notes above are a preview, generated again from the git history when the release is published."
+          } > "${RUNNER_TEMP}/body.md"
+      - name: commit and push the release branch
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          bot_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git commit --all --quiet \
+            --message "[IGNORE] Prepare release v${VERSION}" \
+            --message "Release-Cut-By: ${CUT_BY}"
+          git push --force --quiet \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/release-cut/v${VERSION}"
+      - name: open or update the release PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          branch="release-cut/v${VERSION}"
+          title="[IGNORE] Prepare release v${VERSION}"
+          number="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${branch}" --base main --state open --json number --jq '.[0].number // empty')"
+          if [[ -z "${number}" ]]; then
+            gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head "${branch}" --title "${title}" --body-file "${RUNNER_TEMP}/body.md"
+          else
+            gh pr edit "${number}" --repo "${GITHUB_REPOSITORY}" --title "${title}" --body-file "${RUNNER_TEMP}/body.md"
+            echo "Updated the release PR #${number}"
+          fi
