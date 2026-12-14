@@ -31,6 +31,30 @@ export const querySpecSchema: z.ZodType<QueryDefinition, QueryDefinition> = z.ob
   }),
 });
 
+// Same ceilings as perses Metadata.validateTags. [...tag] counts Unicode code points, like utf8.RuneCountInString.
+const maxTags = 20;
+const maxTagRunes = 50;
+
+// Tag list constraints. An empty list is valid.
+// Checks use trimGo. parse returns the original strings, including surrounding spaces.
+export const tagSchema: z.ZodType<string[], string[]> = z.array(z.string()).superRefine((raw, ctx) => {
+  const tags = trimTags(raw);
+  if (raw.length > 0 && tags.length !== raw.length) {
+    ctx.addIssue({ code: 'custom', message: 'link tag must not be empty' });
+  }
+  for (const tag of tags) {
+    if ([...tag].length > maxTagRunes) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `tag ${JSON.stringify(tag)} cannot contain more than ${maxTagRunes} characters`,
+      });
+    }
+  }
+  if (tags.length > maxTags) {
+    ctx.addIssue({ code: 'custom', message: `cannot contain more than ${maxTags} tags` });
+  }
+});
+
 const linkInputSchema = z.object({
   name: z.string().optional(),
   url: z.string().optional(),
@@ -47,25 +71,14 @@ export const linkSchema: z.ZodType<Link, z.input<typeof linkInputSchema>> = link
   .superRefine((link, ctx) => {
     const url = trimGo(link.url ?? '');
     const name = trimGo(link.name ?? '');
-    const tags = (link.tags ?? []).map(trimGo).filter((tag) => tag.length > 0);
-    const rawTagCount = link.tags?.length ?? 0;
-    if (rawTagCount > 0 && tags.length !== rawTagCount) {
-      ctx.addIssue({ code: 'custom', message: 'link tag must not be empty' });
-    }
-    // Same ceilings as perses Metadata.validateTags. [...tag] counts Unicode code points, like utf8.RuneCountInString.
-    const maxTags = 20;
-    const maxTagRunes = 50;
-    for (const tag of tags) {
-      if ([...tag].length > maxTagRunes) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `tag ${JSON.stringify(tag)} cannot contain more than ${maxTagRunes} characters`,
-        });
+    const rawTags = link.tags ?? [];
+    const parsedTags = tagSchema.safeParse(rawTags);
+    if (!parsedTags.success) {
+      for (const issue of parsedTags.error.issues) {
+        ctx.addIssue({ code: 'custom', message: issue.message });
       }
     }
-    if (tags.length > maxTags) {
-      ctx.addIssue({ code: 'custom', message: `cannot contain more than ${maxTags} tags` });
-    }
+    const tags = trimTags(rawTags);
     if (url.length > 0 && tags.length > 0) {
       ctx.addIssue({ code: 'custom', message: 'link must set either a url or tags, not both' });
     }
@@ -79,7 +92,7 @@ export const linkSchema: z.ZodType<Link, z.input<typeof linkInputSchema>> = link
   .transform((link): Link => {
     const url = trimGo(link.url ?? '');
     const name = trimGo(link.name ?? '') || undefined;
-    const tags = (link.tags ?? []).map(trimGo).filter((tag) => tag.length > 0);
+    const tags = trimTags(link.tags ?? []);
     const shared = definedFields({
       tooltip: link.tooltip,
       keepTime: link.keepTime,
@@ -95,6 +108,10 @@ export const linkSchema: z.ZodType<Link, z.input<typeof linkInputSchema>> = link
 
 function trimGo(value: string): string {
   return value.replace(/^[\t\n\v\f\r\u0085\p{Z}]+|[\t\n\v\f\r\u0085\p{Z}]+$/gu, '');
+}
+
+function trimTags(tags: readonly string[]): string[] {
+  return tags.map(trimGo).filter((tag) => tag.length > 0);
 }
 
 function definedFields<T extends Record<string, unknown>>(fields: T): { [K in keyof T]?: T[K] } {

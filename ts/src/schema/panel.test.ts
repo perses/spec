@@ -13,7 +13,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { linkSchema } from './panel';
+import { linkSchema, tagSchema } from './panel';
 
 describe('linkSchema', () => {
   it.each([
@@ -125,5 +125,34 @@ describe('linkSchema', () => {
     [{ url: 'https://perses.dev', placement: '' }, 'Invalid option'],
   ])('rejects %j', (input, message) => {
     expect(() => linkSchema.parse(input)).toThrow(message);
+  });
+});
+
+describe('tagSchema', () => {
+  it('returns the original strings', () => {
+    expect(tagSchema.parse(['  ops '])).toEqual(['  ops ']);
+  });
+
+  it('accepts an empty list and a tag at the ceilings', () => {
+    expect(tagSchema.parse([])).toEqual([]);
+    expect(tagSchema.safeParse(Array.from({ length: 20 }, (_, index) => String(index + 1))).success).toBe(true);
+    expect(tagSchema.safeParse(['a'.repeat(50)]).success).toBe(true);
+    expect(tagSchema.safeParse([` ${'a'.repeat(50)} `]).success).toBe(true);
+  });
+
+  it.each([
+    [[''], 'link tag must not be empty'],
+    [['\u0085'], 'link tag must not be empty'],
+    [['a'.repeat(51)], `tag ${JSON.stringify('a'.repeat(51))} cannot contain more than 50 characters`],
+    [['é'.repeat(51)], `tag ${JSON.stringify('é'.repeat(51))} cannot contain more than 50 characters`],
+    [Array.from({ length: 21 }, (_, index) => String(index + 1)), 'cannot contain more than 20 tags'],
+  ])('rejects %j', (input, message) => {
+    const parsed = tagSchema.safeParse(input);
+    expect(parsed.success).toBe(false);
+    expect(!parsed.success && parsed.error.issues[0]?.message).toBe(message);
+
+    const fromLink = linkSchema.safeParse({ name: 'link', tags: input });
+    expect(fromLink.success).toBe(false);
+    expect(!fromLink.success && fromLink.error.issues[0]?.message).toBe(message);
   });
 });
