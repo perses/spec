@@ -129,6 +129,10 @@ describe('linkSchema', () => {
 });
 
 describe('tagSchema', () => {
+  it('returns the original strings', () => {
+    expect(tagSchema.parse(['  ops '])).toEqual(['  ops ']);
+  });
+
   it('accepts an empty list and a tag at the ceilings', () => {
     expect(tagSchema.parse([])).toEqual([]);
     expect(tagSchema.safeParse(Array.from({ length: 20 }, (_, index) => String(index + 1))).success).toBe(true);

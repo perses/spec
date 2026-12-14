@@ -36,8 +36,9 @@ const maxTags = 20;
 const maxTagRunes = 50;
 
 // Tag list constraints. An empty list is valid.
+// Checks use trimGo. parse returns the original strings, including surrounding spaces.
 export const tagSchema: z.ZodType<string[], string[]> = z.array(z.string()).superRefine((raw, ctx) => {
-  const tags = trimmedTags(raw);
+  const tags = trimTags(raw);
   if (raw.length > 0 && tags.length !== raw.length) {
     ctx.addIssue({ code: 'custom', message: 'link tag must not be empty' });
   }
@@ -77,7 +78,7 @@ export const linkSchema: z.ZodType<Link, z.input<typeof linkInputSchema>> = link
         ctx.addIssue({ code: 'custom', message: issue.message });
       }
     }
-    const tags = trimmedTags(rawTags);
+    const tags = trimTags(rawTags);
     if (url.length > 0 && tags.length > 0) {
       ctx.addIssue({ code: 'custom', message: 'link must set either a url or tags, not both' });
     }
@@ -91,7 +92,7 @@ export const linkSchema: z.ZodType<Link, z.input<typeof linkInputSchema>> = link
   .transform((link): Link => {
     const url = trimGo(link.url ?? '');
     const name = trimGo(link.name ?? '') || undefined;
-    const tags = trimmedTags(link.tags ?? []);
+    const tags = trimTags(link.tags ?? []);
     const shared = definedFields({
       tooltip: link.tooltip,
       keepTime: link.keepTime,
@@ -109,7 +110,7 @@ function trimGo(value: string): string {
   return value.replace(/^[\t\n\v\f\r\u0085\p{Z}]+|[\t\n\v\f\r\u0085\p{Z}]+$/gu, '');
 }
 
-function trimmedTags(tags: readonly string[]): string[] {
+function trimTags(tags: readonly string[]): string[] {
   return tags.map(trimGo).filter((tag) => tag.length > 0);
 }
 
