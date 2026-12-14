@@ -10,6 +10,9 @@ on:
     types:
       - published
 
+permissions:
+  contents: read
+
 jobs:
   unit-test:
     name: Unit Test
