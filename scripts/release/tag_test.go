@@ -14,6 +14,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -157,8 +159,70 @@ func TestCheckSigningConfig(t *testing.T) {
 		t.Fatalf("checkSigningConfig without key = %v, want an error naming user.signingkey", err)
 	}
 	mustGit(t, "config", "user.signingkey", "ABCDEF")
+	mustGit(t, "config", "gpg.format", "openpgp")
 	if err := checkSigningConfig(); err != nil {
-		t.Fatalf("checkSigningConfig with a key = %v", err)
+		t.Fatalf("checkSigningConfig with a GPG key = %v", err)
+	}
+}
+
+func TestCheckSigningConfigSSH(t *testing.T) {
+	newTestRepo(t)
+	dir := t.TempDir()
+	const publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl maintainer@example.com"
+	keyFile := filepath.Join(dir, "id_ed25519.pub")
+	if err := os.WriteFile(keyFile, []byte(publicKey+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	signers := filepath.Join(dir, "allowed_signers")
+	mustGit(t, "config", "gpg.format", "ssh")
+
+	tests := []struct {
+		name       string
+		signingKey string
+		signers    string // content of the allowed signers file, "" for no file configured
+		wantErr    string
+	}{
+		{name: "no allowed signers file", signingKey: keyFile, wantErr: "gpg.ssh.allowedSignersFile"},
+		{name: "key missing from the allowed signers file", signingKey: keyFile, signers: "maintainer@example.com ssh-ed25519 AAAAotherkey\n", wantErr: "not in"},
+		{name: "key in the allowed signers file", signingKey: keyFile, signers: "maintainer@example.com " + publicKey + "\n"},
+		{name: "literal key in the allowed signers file", signingKey: "key::" + publicKey, signers: "maintainer@example.com " + publicKey + "\n"},
+		{name: "unreadable signing key", signingKey: filepath.Join(dir, "missing.pub"), signers: "x " + publicKey + "\n", wantErr: "unable to read"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mustGit(t, "config", "user.signingkey", tt.signingKey)
+			if tt.signers == "" {
+				_, _ = git("config", "--unset", "gpg.ssh.allowedSignersFile")
+			} else {
+				if err := os.WriteFile(signers, []byte(tt.signers), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				mustGit(t, "config", "gpg.ssh.allowedSignersFile", signers)
+			}
+			err := checkSigningConfig()
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("checkSigningConfig = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("checkSigningConfig = %v, want an error containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestReleaseInstructions(t *testing.T) {
+	got := releaseInstructions(mustParse(t, "0.4.0-beta.3"), "origin", "perses/spec")
+	for _, want := range []string{
+		"git push origin v0.4.0-beta.3",
+		"https://github.com/perses/spec/actions/workflows/release.yml",
+		"gh workflow run release.yml --repo perses/spec --field tag=v0.4.0-beta.3",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("releaseInstructions doesn't contain %q:\n%s", want, got)
+		}
 	}
 }
 

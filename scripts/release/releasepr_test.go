@@ -116,15 +116,21 @@ func TestParseCollaboratorPermission(t *testing.T) {
 func TestEvaluateReleaseReview(t *testing.T) {
 	const head = "abc123"
 	releasePR := reviewInput{
-		Event:         "pull_request",
-		Title:         "[IGNORE] Prepare release v0.4.0-beta.2",
-		HeadSHA:       head,
-		CommitMessage: "[IGNORE] Prepare release v0.4.0-beta.2\n\nRelease-Cut-By: alice\n",
+		Event:          "pull_request",
+		Title:          "[IGNORE] Prepare release v0.4.0-beta.2",
+		HeadSHA:        head,
+		CommitMessages: []string{"[IGNORE] Prepare release v0.4.0-beta.2\n\nRelease-Cut-By: alice\n"},
 	}
 	with := func(reviews ...review) reviewInput {
 		in := releasePR
 		in.Reviews = reviews
 		in.Permissions = map[string]string{"alice": "admin", "bob": "write", "carol": "maintain", "eve": "read", "mallory": "none"}
+		return in
+	}
+	// withCommits adds commits after the cut commit.
+	withCommits := func(commits []string, reviews ...review) reviewInput {
+		in := with(reviews...)
+		in.CommitMessages = append(append([]string{}, releasePR.CommitMessages...), commits...)
 		return in
 	}
 	tests := []struct {
@@ -135,7 +141,7 @@ func TestEvaluateReleaseReview(t *testing.T) {
 	}{
 		{name: "merge group", in: reviewInput{Event: "merge_group"}, wantPass: true, wantMsg: "merge queue"},
 		{name: "ordinary PR", in: reviewInput{Event: "pull_request", Title: "[FEATURE] Something"}, wantPass: true, wantMsg: "not a release PR"},
-		{name: "release PR without trailer", in: reviewInput{Event: "pull_request", Title: releasePR.Title, HeadSHA: head, CommitMessage: "no trailer"}, wantMsg: "Release-Cut-By"},
+		{name: "release PR without trailer", in: reviewInput{Event: "pull_request", Title: releasePR.Title, HeadSHA: head, CommitMessages: []string{"no trailer"}}, wantMsg: "Release-Cut-By"},
 		{name: "no review", in: with(), wantMsg: "write access other than @alice"},
 		{name: "cut author approves", in: with(review{User: "alice", State: "APPROVED", CommitID: head}), wantMsg: "write access other than @alice"},
 		{name: "cut author approves, other case", in: with(review{User: "Alice", State: "APPROVED", CommitID: head}), wantMsg: "needs an approval"},
@@ -157,6 +163,9 @@ func TestEvaluateReleaseReview(t *testing.T) {
 		{name: "approval from a user with read permission", in: with(review{User: "eve", State: "APPROVED", CommitID: head}), wantMsg: "write access"},
 		{name: "approval from a user without access", in: with(review{User: "mallory", State: "APPROVED", CommitID: head}), wantMsg: "write access"},
 		{name: "approval from a user whose permission is unknown", in: with(review{User: "trent", State: "APPROVED", CommitID: head}), wantMsg: "write access"},
+		{name: "fixup commit without trailer", in: withCommits([]string{"fix the version (no trailer)"}, review{User: "bob", State: "APPROVED", CommitID: head}), wantPass: true, wantMsg: "@bob"},
+		{name: "fixup commit naming someone else does not clear the cut author", in: withCommits([]string{"fix\n\nRelease-Cut-By: bob\n"}, review{User: "alice", State: "APPROVED", CommitID: head}), wantMsg: "@alice"},
+		{name: "cut re-run by another maintainer excludes both", in: withCommits([]string{"[IGNORE] Prepare release v0.4.0-beta.2\n\nRelease-Cut-By: bob\n"}, review{User: "bob", State: "APPROVED", CommitID: head}), wantMsg: "needs an approval"},
 		{name: "outside approval does not hide a maintainer approval", in: with(
 			review{User: "eve", State: "APPROVED", CommitID: head},
 			review{User: "bob", State: "APPROVED", CommitID: head},

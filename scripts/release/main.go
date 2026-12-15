@@ -116,7 +116,7 @@ func runCommand(name string, args []string) error {
 		if err != nil {
 			return err
 		}
-		return tagRelease(files, v, *remote)
+		return tagRelease(files, v, *remote, repo)
 	case "check-cut":
 		allTags, err := tags()
 		if err != nil {

@@ -45,4 +45,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
-        run: make -s release-review event="${EVENT}" pr="${PR}"
+        run: go run ./scripts/release release-review --event="${EVENT}" --pr="${PR}"

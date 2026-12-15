@@ -6,11 +6,11 @@ This page describes how to release `perses/spec`. A release publishes:
 - the CUE module `github.com/perses/spec/cue`
 - the Go module `github.com/perses/spec`
 
-A release takes three actions, each one a gate:
+A release takes three gates:
 
 1. **Cut**: run the `release-cut` workflow. It opens the release pull request.
 2. **Review**: a maintainer other than the one who ran the cut approves the pull request, and it is merged.
-3. **Tag**: a maintainer creates a signed tag on the merged commit and pushes it. CI verifies the tag before publishing anything.
+3. **Tag**: a maintainer creates a signed tag on the merged commit, pushes it, and runs the `release` workflow with that tag. The workflow verifies the tag before publishing anything.
 
 > [!IMPORTANT]
 > Only **beta** versions (`X.Y.Z-beta.N`) can be released for now. They are released from `main`. Release candidates
@@ -27,7 +27,12 @@ To tag a release (step 3) you need:
 - A GPG or SSH signing key, [registered on your GitHub account](https://docs.github.com/authentication/managing-commit-signature-verification)
   and configured in git:
   - GPG: `git config --global user.signingkey <key id>`
-  - SSH: `git config --global gpg.format ssh` and `git config --global user.signingkey ~/.ssh/<key>.pub`
+  - SSH: `git config --global gpg.format ssh` and `git config --global user.signingkey ~/.ssh/<key>.pub`, plus an
+    allowed signers file so that git can verify the signature locally (`make tag` checks it before signing):
+    ```bash
+    echo "$(git config user.email) $(cat ~/.ssh/<key>.pub)" >> ~/.ssh/allowed_signers
+    git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
+    ```
 - A clone of `perses/spec` with a remote pointing to it. The commands below use `origin`; pass `remote=<name>` to the make targets if yours is named differently.
 - The Go version of [go.mod](./go.mod).
 
@@ -68,12 +73,21 @@ It never pushes. Push the tag with the command it prints:
 git push origin v<version>
 ```
 
-## 4. Follow the publication
+## 4. Publish
 
-Pushing the tag starts the [release workflow](./.github/workflows/release.yml):
+Pushing the tag publishes nothing. Run the [release workflow](./.github/workflows/release.yml) from `main` with the tag:
+in **Actions > release > Run workflow**, keep the branch `main` and enter the tag (e.g. `v0.4.0-beta.3`), or run the
+command printed by `make tag`:
+
+```bash
+gh workflow run release.yml --repo perses/spec --field tag=v<version>
+```
+
+The release workflow always runs from `main`, never from the tagged commit, so the code that verifies and publishes a tag
+is always the reviewed one:
 
 1. `verify tag` checks that GitHub verified the tag signature, that the tagged commit is on `main`, and that the version files match. If it fails, nothing is published: fix the cause and release the next version.
-2. The npm package and the CUE module are published in the `release` environment. Betas get the npm dist-tag `next`; `latest` only moves forward (see `make npm-dist-tag`).
+2. The verified commit is built, and the npm package and the CUE module are published in the `release` environment, which only accepts deployments from `main`. Betas get the npm dist-tag `next`; `latest` only moves forward (see `make npm-dist-tag`).
 3. The GitHub release is created with the release notes, marked as a prerelease for betas.
 
 If a publication job fails, use **Re-run failed jobs** on the workflow run: the jobs that already succeeded don't run again.

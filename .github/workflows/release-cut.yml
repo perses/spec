@@ -53,10 +53,10 @@ jobs:
           node-version-file: "./ts/.nvmrc"
           package-manager-cache: false
       - name: check the version
-        run: make -s check-cut version="${VERSION}"
+        run: go run ./scripts/release check-cut --version="${VERSION}"
       - name: bump the version files
         run: |
-          make release-bump version="${VERSION}"
+          go run ./scripts/release bump --version="${VERSION}"
           changed="$(git diff --name-only | sort | tr '\n' ' ')"
           expected="ts/package-lock.json ts/package.json "
           if [[ "${changed}" != "${expected}" ]]; then
@@ -68,15 +68,15 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            make -s release-notes version="${VERSION}" commit=HEAD
+            go run ./scripts/release release-notes --version="${VERSION}" --commit=HEAD
             echo
             echo "---"
             echo
             echo "Opened by the [release cut](${RUN_URL}) run by @${CUT_BY}."
             echo
             echo "- Merging needs an approval from a maintainer other than @${CUT_BY} (\`release-review\` check)."
-            echo "- Nothing is published when this PR is merged: tag the merged commit with \`make tag version=${VERSION}\`"
-            echo "  and push the tag (see RELEASE.md)."
+            echo "- Nothing is published when this PR is merged: tag the merged commit with \`make tag version=${VERSION}\`,"
+            echo "  push the tag, and run the \`release\` workflow with it (see RELEASE.md)."
             echo "- The release notes above are a preview, generated again from the git history when the release is published."
           } > "${RUNNER_TEMP}/body.md"
       - name: commit and push the release branch

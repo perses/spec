@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -76,10 +77,11 @@ type review struct {
 
 // reviewInput is what the release-review check needs to know about the event.
 type reviewInput struct {
-	Event         string
-	Title         string
-	HeadSHA       string
-	CommitMessage string
+	Event   string
+	Title   string
+	HeadSHA string
+	// CommitMessages are the messages of every commit of the pull request.
+	CommitMessages []string
 	// Reviews in chronological order.
 	Reviews []review
 	// Permissions maps the lower-case login of each approver to its permission on the repository (admin, maintain,
@@ -107,9 +109,20 @@ func evaluateReleaseReview(in reviewInput) (bool, string) {
 	if !strings.HasPrefix(in.Title, releasePRTitlePrefix) {
 		return true, "not a release PR"
 	}
-	cutBy := releaseCutBy(in.CommitMessage)
-	if cutBy == "" {
-		return false, fmt.Sprintf("release PR whose head commit has no %s trailer: release PRs must be opened by the Release cut workflow", releaseCutByTrailer)
+	// Every maintainer named by a Release-Cut-By trailer of the pull request is a cut author: a fixup commit without
+	// the trailer doesn't clear them, and a trailer naming someone else only adds to them.
+	var cutAuthors []string
+	for _, message := range in.CommitMessages {
+		if login := releaseCutBy(message); login != "" && !slices.ContainsFunc(cutAuthors, func(a string) bool { return strings.EqualFold(a, login) }) {
+			cutAuthors = append(cutAuthors, login)
+		}
+	}
+	if len(cutAuthors) == 0 {
+		return false, fmt.Sprintf("release PR without a %s trailer: release PRs must be opened by the Release cut workflow", releaseCutByTrailer)
+	}
+	cutBy := strings.Join(cutAuthors, ", @")
+	isCutAuthor := func(user string) bool {
+		return slices.ContainsFunc(cutAuthors, func(a string) bool { return strings.EqualFold(a, user) })
 	}
 	// The latest review state of each user counts; a comment doesn't change it.
 	type latest struct {
@@ -130,7 +143,7 @@ func evaluateReleaseReview(in reviewInput) (bool, string) {
 	}
 	for _, user := range order {
 		s := states[strings.ToLower(user)]
-		if s.state == "APPROVED" && s.commitID == in.HeadSHA && !strings.EqualFold(user, cutBy) &&
+		if s.state == "APPROVED" && s.commitID == in.HeadSHA && !isCutAuthor(user) &&
 			canApprove(in.Permissions[strings.ToLower(user)]) {
 			return true, fmt.Sprintf("approved by @%s, release cut by @%s", user, cutBy)
 		}
@@ -158,19 +171,23 @@ func loadReviewInput(repo string, pr string) (reviewInput, error) {
 	if !strings.HasPrefix(in.Title, releasePRTitlePrefix) {
 		return in, nil
 	}
-	commitJSON, err := run("", "gh", "api", fmt.Sprintf("repos/%s/commits/%s", repo, in.HeadSHA))
+	commitsJSON, err := run("", "gh", "api", "--paginate", "--slurp", fmt.Sprintf("repos/%s/pulls/%s/commits", repo, pr))
 	if err != nil {
 		return in, err
 	}
-	var commit struct {
+	var commitPages [][]struct {
 		Commit struct {
 			Message string `json:"message"`
 		} `json:"commit"`
 	}
-	if err := json.Unmarshal([]byte(commitJSON), &commit); err != nil {
-		return in, fmt.Errorf("unable to read the head commit: %w", err)
+	if err := json.Unmarshal([]byte(commitsJSON), &commitPages); err != nil {
+		return in, fmt.Errorf("unable to read the commits of the pull request: %w", err)
 	}
-	in.CommitMessage = commit.Commit.Message
+	for _, page := range commitPages {
+		for _, c := range page {
+			in.CommitMessages = append(in.CommitMessages, c.Commit.Message)
+		}
+	}
 	reviewsJSON, err := run("", "gh", "api", "--paginate", "--slurp", fmt.Sprintf("repos/%s/pulls/%s/reviews", repo, pr))
 	if err != nil {
 		return in, err
