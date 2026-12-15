@@ -87,7 +87,7 @@ jobs:
           bot_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          git commit --all --quiet \
+          git commit --all --quiet --signoff \
             --message "[IGNORE] Prepare release v${VERSION}" \
             --message "Release-Cut-By: ${CUT_BY}"
           git push --force --quiet \
