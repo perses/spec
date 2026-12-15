@@ -4,7 +4,6 @@ This page describes how to release `perses/spec`. A release publishes:
 
 - the npm package `@perses-dev/spec`
 - the CUE module `github.com/perses/spec/cue`
-- the Maven artifact `dev.perses:spec`
 - the Go module `github.com/perses/spec`
 
 A release takes three actions, each one a gate:
@@ -36,9 +35,9 @@ Steps 1 and 2 only need the GitHub UI.
 
 ## 1. Cut the release
 
-In **Actions > release-cut > Run workflow**, keep the branch `main` and enter the version, e.g. `0.4.0-beta.2`.
+In **Actions > release-cut > Run workflow**, keep the branch `main` and enter the version, e.g. `0.4.0-beta.3`.
 
-The workflow checks that the version is a beta newer than every release, sets it in `ts/package.json`, `ts/package-lock.json` and `java/pom.xml`, and opens the pull request `[IGNORE] Prepare release v<version>` against `main`. Its description is a preview of the release notes: the pull requests merged since the previous release, grouped by the category in brackets in their title (`[SECURITY]`, `[FEATURE]`, `[ENHANCEMENT]`, `[BUGFIX]`, `[BREAKINGCHANGE]`, `[DOC]`). Set the category in the title before merging a pull request: renaming it after the merge doesn't change the notes. Pull requests titled `[IGNORE] ...`, merge and release commits, and uncategorized dependency bumps are left out; other uncategorized pull requests are listed under "Uncategorized": categorize or remove them by editing the GitHub release once it is published.
+The workflow checks that the version is a beta newer than every release, sets it in `ts/package.json` and `ts/package-lock.json`, and opens the pull request `[IGNORE] Prepare release v<version>` against `main`. Its description is a preview of the release notes: the pull requests merged since the previous release, grouped by the category in brackets in their title (`[SECURITY]`, `[FEATURE]`, `[ENHANCEMENT]`, `[BUGFIX]`, `[BREAKINGCHANGE]`, `[DOC]`). Set the category in the title before merging a pull request: renaming it after the merge doesn't change the notes. Pull requests titled `[IGNORE] ...`, merge and release commits, and uncategorized dependency bumps are left out; other uncategorized pull requests are listed under "Uncategorized": categorize or remove them by editing the GitHub release once it is published.
 
 Running the cut again for the same version updates the same pull request on top of the latest `main`.
 
@@ -74,7 +73,7 @@ git push origin v<version>
 Pushing the tag starts the [release workflow](./.github/workflows/release.yml):
 
 1. `verify tag` checks that GitHub verified the tag signature, that the tagged commit is on `main`, and that the version files match. If it fails, nothing is published: fix the cause and release the next version.
-2. The npm package, the CUE module and the Maven artifact are published in the `release` environment. Betas get the npm dist-tag `next`; `latest` only moves forward (see `make npm-dist-tag`).
+2. The npm package and the CUE module are published in the `release` environment. Betas get the npm dist-tag `next`; `latest` only moves forward (see `make npm-dist-tag`).
 3. The GitHub release is created with the release notes, marked as a prerelease for betas.
 
 If a publication job fails, use **Re-run failed jobs** on the workflow run: the jobs that already succeeded don't run again.
@@ -86,7 +85,7 @@ If the `release-cut` workflow is unavailable, open the release pull request your
 ```bash
 git fetch origin
 git switch -c release-v<version> origin/main
-make release-bump version=<version>        # e.g. version=0.4.0-beta.2
+make release-bump version=<version>        # e.g. version=0.4.0-beta.3
 git commit -am "[IGNORE] Prepare release v<version>" -m "Release-Cut-By: <your GitHub login>"
 git push origin release-v<version>
 ```
@@ -99,7 +98,7 @@ The `Release-Cut-By` trailer is required by the `release-review` check, which th
 | Command                                                  | Does                                                                               |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `make check-cut version=<version>`                       | checks that `<version>` can be cut: a beta newer than every release                |
-| `make release-bump version=<version>`                    | sets the version in `ts/package.json`, `ts/package-lock.json`, `java/pom.xml`      |
+| `make release-bump version=<version>`                    | sets the version in `ts/package.json` and `ts/package-lock.json`                  |
 | `make release-notes version=<version> [commit=<commit>]` | prints the release notes of `<version>` released at `<commit>` (default `HEAD`)    |
 | `make tag version=<version> [remote=<remote>]`           | creates the signed tag on the release commit, after the CI checks; never pushes    |
 | `make verify-tag tag=v<version> [ci=true]`               | verifies an existing tag; `ci=true` also checks the GitHub-verified signature (CI) |

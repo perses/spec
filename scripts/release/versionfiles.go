@@ -19,24 +19,15 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"regexp"
 )
 
 // This file handles the files holding the version of a repository: reading, checking and bumping them. Which files a
 // repository uses is given by its configuration (config.go).
 
-// versionFiles are the files holding the version of a repository.
+// versionFiles are the files holding the version of a repository: the package.json and package-lock.json of its npm
+// package directories, bumped with `npm version`.
 type versionFiles struct {
-	// npmDirs are npm package directories: their package.json and package-lock.json are bumped with `npm version`.
 	npmDirs []string
-	// patterns are the other files holding the version.
-	patterns []versionPattern
-}
-
-// versionPattern is a file whose version is the single capture group of a regexp.
-type versionPattern struct {
-	path string
-	re   *regexp.Regexp
 }
 
 // newVersionFiles checks the configuration and returns its version files.
@@ -44,24 +35,10 @@ func newVersionFiles(c Config) (versionFiles, error) {
 	if c.Repository == "" {
 		return versionFiles{}, errors.New("invalid configuration: Repository is empty")
 	}
-	if len(c.NPMDirs) == 0 && len(c.VersionFiles) == 0 {
-		return versionFiles{}, errors.New("invalid configuration: no version file, set NPMDirs or VersionFiles")
+	if len(c.NPMDirs) == 0 {
+		return versionFiles{}, errors.New("invalid configuration: no version file, set NPMDirs")
 	}
-	files := versionFiles{npmDirs: c.NPMDirs}
-	for _, vf := range c.VersionFiles {
-		if vf.Path == "" || vf.Pattern == "" {
-			return versionFiles{}, fmt.Errorf("invalid version file %+v: Path and Pattern are required", vf)
-		}
-		re, err := regexp.Compile(vf.Pattern)
-		if err != nil {
-			return versionFiles{}, fmt.Errorf("invalid version file %s: invalid regexp: %w", vf.Path, err)
-		}
-		if re.NumSubexp() != 1 {
-			return versionFiles{}, fmt.Errorf("invalid version file %s: the pattern must have exactly one capture group, the version", vf.Path)
-		}
-		files.patterns = append(files.patterns, versionPattern{path: vf.Path, re: re})
-	}
-	return files, nil
+	return versionFiles{npmDirs: c.NPMDirs}, nil
 }
 
 func packageJSONPath(dir string) string { return path.Join(dir, "package.json") }
@@ -73,27 +50,7 @@ func (f versionFiles) paths() []string {
 	for _, dir := range f.npmDirs {
 		paths = append(paths, packageJSONPath(dir), packageLockPath(dir))
 	}
-	for _, p := range f.patterns {
-		paths = append(paths, p.path)
-	}
 	return paths
-}
-
-func (p versionPattern) version(content string) (string, error) {
-	m := p.re.FindStringSubmatch(content)
-	if m == nil {
-		return "", fmt.Errorf("%s: no match for %q", p.path, p.re)
-	}
-	return m[1], nil
-}
-
-func (p versionPattern) setVersion(content string, version string) (string, error) {
-	loc := p.re.FindStringSubmatchIndex(content)
-	if loc == nil {
-		return "", fmt.Errorf("%s: no match for %q", p.path, p.re)
-	}
-	// loc[2]:loc[3] is the capture group, the version.
-	return content[:loc[2]] + version + content[loc[3]:], nil
 }
 
 func packageJSONVersion(filePath string, data []byte) (string, error) {
@@ -153,15 +110,6 @@ func (f versionFiles) check(content map[string]string, v Version) []error {
 			}
 		}
 	}
-	for _, p := range f.patterns {
-		if c, ok := read(p.path); ok {
-			if got, err := p.version(c); err != nil {
-				errs = append(errs, err)
-			} else {
-				mismatch(p.path, got)
-			}
-		}
-	}
 	return errs
 }
 
@@ -181,19 +129,6 @@ func (f versionFiles) bump(v Version) error {
 	for _, dir := range f.npmDirs {
 		// npm updates package.json and package-lock.json together.
 		if _, err := run(dir, "npm", "version", v.String(), "--no-git-tag-version", "--allow-same-version", "--ignore-scripts"); err != nil {
-			return err
-		}
-	}
-	for _, p := range f.patterns {
-		content, err := os.ReadFile(p.path)
-		if err != nil {
-			return err
-		}
-		updated, err := p.setVersion(string(content), v.String())
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(p.path, []byte(updated), 0o644); err != nil { // nolint: gosec
 			return err
 		}
 	}

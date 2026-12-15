@@ -20,34 +20,6 @@ import (
 	"testing"
 )
 
-const testPom = `<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0">
-    <modelVersion>4.0.0</modelVersion>
-
-    <groupId>dev.perses</groupId>
-    <artifactId>spec</artifactId>
-    <version>0.4.0-beta.1</version>
-    <packaging>jar</packaging>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.16.0</version>
-            </plugin>
-        </plugins>
-    </build>
-    <dependencies>
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>2.23.0</version>
-        </dependency>
-    </dependencies>
-</project>
-`
-
 // specFiles returns the version files of the configuration of perses/spec (config.go), which the tests use.
 func specFiles(t *testing.T) versionFiles {
 	t.Helper()
@@ -59,20 +31,15 @@ func specFiles(t *testing.T) versionFiles {
 }
 
 func TestNewVersionFiles(t *testing.T) {
-	valid := VersionFile{Path: "VERSION", Pattern: `^(\S+)\s*$`}
 	tests := []struct {
 		name    string
 		config  Config
 		wantErr string
 	}{
 		{name: "configuration of this repository", config: config},
-		{name: "plain VERSION file", config: Config{Repository: "perses/perses", VersionFiles: []VersionFile{valid}}},
+		{name: "several npm directories", config: Config{Repository: "perses/shared", NPMDirs: []string{"components", "dashboards"}}},
 		{name: "no repository", config: Config{NPMDirs: []string{"ts"}}, wantErr: "Repository"},
 		{name: "no version file", config: Config{Repository: "perses/spec"}, wantErr: "no version file"},
-		{name: "empty path", config: Config{Repository: "perses/spec", VersionFiles: []VersionFile{{Pattern: `(.+)`}}}, wantErr: "Path and Pattern"},
-		{name: "no capture group", config: Config{Repository: "perses/spec", VersionFiles: []VersionFile{{Path: "VERSION", Pattern: `.+`}}}, wantErr: "exactly one capture group"},
-		{name: "two capture groups", config: Config{Repository: "perses/spec", VersionFiles: []VersionFile{{Path: "VERSION", Pattern: `(a)(b)`}}}, wantErr: "exactly one capture group"},
-		{name: "invalid regexp", config: Config{Repository: "perses/spec", VersionFiles: []VersionFile{{Path: "VERSION", Pattern: `(`}}}, wantErr: "invalid regexp"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -91,29 +58,8 @@ func TestNewVersionFiles(t *testing.T) {
 }
 
 func TestVersionFilesPaths(t *testing.T) {
-	got := strings.Join(specFiles(t).paths(), " ")
-	if got != "ts/package.json ts/package-lock.json java/pom.xml" {
+	if got := strings.Join(specFiles(t).paths(), " "); got != "ts/package.json ts/package-lock.json" {
 		t.Fatalf("paths() = %q", got)
-	}
-}
-
-func TestPatternVersion(t *testing.T) {
-	pom := specFiles(t).patterns[0]
-	got, err := pom.version(testPom)
-	if err != nil || got != "0.4.0-beta.1" {
-		t.Fatalf("version = %q, %v", got, err)
-	}
-	if _, err := pom.version("<project><artifactId>other</artifactId><version>1.0.0</version></project>"); err == nil {
-		t.Fatalf("version should fail when the pattern doesn't match")
-	}
-
-	updated, err := pom.setVersion(testPom, "0.4.0-beta.2")
-	if err != nil {
-		t.Fatalf("setVersion returned an error: %v", err)
-	}
-	want := strings.Replace(testPom, "<version>0.4.0-beta.1</version>", "<version>0.4.0-beta.2</version>", 1)
-	if updated != want {
-		t.Fatalf("setVersion changed more than the project version:\n%s", updated)
 	}
 }
 
@@ -135,22 +81,22 @@ func TestCheckVersionFiles(t *testing.T) {
 	content := map[string]string{
 		"ts/package.json":      `{"version": "0.4.0-beta.2"}`,
 		"ts/package-lock.json": `{"version": "0.4.0-beta.2", "packages": {"": {"version": "0.4.0-beta.2"}}}`,
-		"java/pom.xml":         strings.Replace(testPom, "0.4.0-beta.1", "0.4.0-beta.2", 1),
 	}
 	v := mustParse(t, "0.4.0-beta.2")
 	if errs := files.check(content, v); len(errs) != 0 {
 		t.Fatalf("check reported %v", errs)
 	}
 
-	content["java/pom.xml"] = testPom
+	content["ts/package-lock.json"] = `{"version": "0.4.0-beta.2", "packages": {"": {"version": "0.4.0-beta.1"}}}`
 	errs := files.check(content, v)
-	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "java/pom.xml") {
-		t.Fatalf("check should report the pom only, got %v", errs)
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), `ts/package-lock.json (packages[""])`) {
+		t.Fatalf("check should report the root package of the lock file only, got %v", errs)
 	}
 
 	delete(content, "ts/package-lock.json")
+	content["ts/package.json"] = `{"version": "0.4.0-beta.1"}`
 	if errs := files.check(content, v); len(errs) != 2 {
-		t.Fatalf("check should report the missing lock file and the pom, got %v", errs)
+		t.Fatalf("check should report the package.json version and the missing lock file, got %v", errs)
 	}
 }
 
@@ -176,10 +122,8 @@ func newTestRepo(t *testing.T) func(version string, subject string) string {
 	mustGit(t, "config", "user.name", "test")
 	mustGit(t, "config", "commit.gpgSign", "false")
 	mustGit(t, "config", "tag.gpgSign", "false")
-	for _, d := range []string{"ts", "java"} {
-		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(dir, "ts"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	return func(version string, subject string) string {
 		t.Helper()
@@ -190,7 +134,6 @@ func newTestRepo(t *testing.T) func(version string, subject string) string {
 		}
 		write("ts/package.json", `{"name": "@perses-dev/spec", "version": "`+version+`"}`)
 		write("ts/package-lock.json", `{"version": "`+version+`", "packages": {"": {"version": "`+version+`"}}}`)
-		write("java/pom.xml", strings.Replace(testPom, "0.4.0-beta.1", version, 1))
 		mustGit(t, "add", ".")
 		mustGit(t, "commit", "--quiet", "--allow-empty", "-m", subject)
 		return mustGit(t, "rev-parse", "HEAD")

@@ -19,10 +19,6 @@ var config = Config{
 	Repository: "perses/spec",
 	// ts/package.json and ts/package-lock.json, bumped with `npm version`.
 	NPMDirs: []string{"ts"},
-	VersionFiles: []VersionFile{
-		// The version of the project, not the ones of its plugins and dependencies.
-		{Path: "java/pom.xml", Pattern: `<artifactId>spec</artifactId>\s*<version>([^<]+)</version>`},
-	},
 	// Release candidates and final releases need a release branch, which isn't supported yet.
 	BetasOnly: true,
 }

@@ -49,16 +49,8 @@ type Config struct {
 	// NPMDirs are npm package directories: the version of their package.json and package-lock.json is bumped with
 	// `npm version`. The first one gives the package whose npm dist-tags are read.
 	NPMDirs []string
-	// VersionFiles are the other files holding the version.
-	VersionFiles []VersionFile
 	// BetasOnly makes the release cut accept beta versions only.
 	BetasOnly bool
-}
-
-// VersionFile is a file holding the version: the single capture group of Pattern, a regexp.
-type VersionFile struct {
-	Path    string
-	Pattern string
 }
 
 func main() {

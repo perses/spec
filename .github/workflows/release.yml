@@ -131,37 +131,9 @@ jobs:
         working-directory: cue
         run: cue mod publish "${GITHUB_REF_NAME}"
 
-  publish-maven:
-    name: "publish Maven artifact"
-    needs: "verify"
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: install Java and configure Maven Central
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: "temurin"
-          java-version: "21"
-          cache-jdk: false
-          server-id: central
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
-      - name: publish
-        working-directory: java
-        run: mvn --batch-mode deploy
-        env:
-          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.MAVEN_TOKEN }}
-
   github-release:
     name: "create GitHub release"
-    needs: ["verify", "publish-npm", "publish-cue", "publish-maven"]
+    needs: ["verify", "publish-npm", "publish-cue"]
     runs-on: ubuntu-latest
     environment: release
     permissions:

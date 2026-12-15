@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, without the v prefix. Only betas for now (e.g. 0.4.0-beta.2)."
+        description: "Version to release, without the v prefix. Only betas for now (e.g. 0.4.0-beta.3)."
         required: true
         type: string
 
@@ -58,7 +58,7 @@ jobs:
         run: |
           make release-bump version="${VERSION}"
           changed="$(git diff --name-only | sort | tr '\n' ' ')"
-          expected="java/pom.xml ts/package-lock.json ts/package.json "
+          expected="ts/package-lock.json ts/package.json "
           if [[ "${changed}" != "${expected}" ]]; then
             echo "::error::the bump changed '${changed}', expected '${expected}'"
             exit 1
