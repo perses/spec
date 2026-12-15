@@ -218,7 +218,6 @@ func TestReleaseInstructions(t *testing.T) {
 	for _, want := range []string{
 		"git push origin v0.4.0-beta.3",
 		"https://github.com/perses/spec/actions/workflows/release.yml",
-		"gh workflow run release.yml --repo perses/spec --field tag=v0.4.0-beta.3",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("releaseInstructions doesn't contain %q:\n%s", want, got)

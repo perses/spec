@@ -76,7 +76,7 @@ jobs:
             echo
             echo "- Merging needs an approval from a maintainer other than @${CUT_BY} (\`release-review\` check)."
             echo "- Nothing is published when this PR is merged: tag the merged commit with \`make tag version=${VERSION}\`,"
-            echo "  push the tag, and run the \`release\` workflow with it (see RELEASE.md)."
+            echo "  and push the tag (see RELEASE.md)."
             echo "- The release notes above are a preview, generated again from the git history when the release is published."
           } > "${RUNNER_TEMP}/body.md"
       - name: commit and push the release branch

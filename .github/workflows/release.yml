@@ -1,27 +1,29 @@
 name: release
-# Step 4 of a release (see RELEASE.md): after pushing a signed tag, a maintainer runs this workflow from the default
-# branch with the tag as input. It always runs the default branch's code, so a tagged commit can't change how its tag
-# is verified, and a tag push alone publishes nothing. Nothing is published unless the `verify` job passes; the build and
-# publish jobs then check out the verified commit by SHA. Jobs that can publish run in the `release` environment, whose
-# deployments are restricted to the default branch, use actions pinned by commit SHA and never restore a cache.
+# Publishes a release from a signed tag pushed by a maintainer with `make tag` (see RELEASE.md).
+# It is started by the completion of the `release-tag` workflow and, as every `workflow_run` workflow, GitHub runs it
+# from the default branch: a tagged commit can't change how its tag is verified. Nothing is published unless the
+# `verify` job passes; the build and publish jobs then check out the verified commit by SHA. Jobs that can publish run
+# in the `release` environment, whose deployments are restricted to the default branch, use actions pinned by commit
+# SHA and never restore a cache.
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Signed release tag to publish, pushed with `make tag` (e.g. v0.4.0-beta.3)."
-        required: true
-        type: string
+  workflow_run:
+    workflows: ["release-tag"]
+    types: [completed]
 
 permissions: {}
 
 concurrency:
-  group: release-${{ inputs.tag }}
+  group: release-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   verify:
     name: "verify tag"
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # Only a tag push of this repository whose `release-tag` run succeeded.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -31,7 +33,9 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       dist-tag: ${{ steps.version.outputs.dist-tag }}
     env:
-      TAG: ${{ inputs.tag }}
+      # The ref and the commit of the tag push, as recorded by GitHub for the `release-tag` run.
+      TAG: ${{ github.event.workflow_run.head_branch }}
+      TAG_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: checkout the default branch (the verifier), with every tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,17 +51,22 @@ jobs:
         run: go run ./scripts/release verify-tag --tag="${TAG}" --signature=true
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: extract the commit, the version and its npm dist-tag (before anything is published)
+      - name: check that the verified tag is the one that was pushed
+        run: |
+          tagged="$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}")"
+          if [[ "${tagged}" != "${TAG_SHA}" ]]; then
+            echo "::error::${TAG} points to ${tagged}, but the tag push was for ${TAG_SHA}"
+            exit 1
+          fi
+      - name: extract the version and its npm dist-tag (before anything is published)
         id: version
         run: |
-          # verify-tag checked that the tag on GitHub points to this commit.
-          sha="$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}")"
           version="${TAG#v}"
           # Assigned first, so that a failure of the registry lookup stops the job (it wouldn't inside `echo`).
           dist_tag="$(go run ./scripts/release npm-dist-tag --version="${version}")"
           {
             echo "tag=${TAG}"
-            echo "sha=${sha}"
+            echo "sha=${TAG_SHA}"
             echo "version=${version}"
             echo "dist-tag=${dist_tag}"
           } >> "${GITHUB_OUTPUT}"

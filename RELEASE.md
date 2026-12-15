@@ -10,7 +10,7 @@ A release takes three gates:
 
 1. **Cut**: run the `release-cut` workflow. It opens the release pull request.
 2. **Review**: a maintainer other than the one who ran the cut approves the pull request, and it is merged.
-3. **Tag**: a maintainer creates a signed tag on the merged commit, pushes it, and runs the `release` workflow with that tag. The workflow verifies the tag before publishing anything.
+3. **Tag**: a maintainer creates a signed tag on the merged commit and pushes it. CI verifies the tag before publishing anything.
 
 > [!IMPORTANT]
 > Only **beta** versions (`X.Y.Z-beta.N`) can be released for now. They are released from `main`. Release candidates
@@ -73,18 +73,12 @@ It never pushes. Push the tag with the command it prints:
 git push origin v<version>
 ```
 
-## 4. Publish
+## 4. Follow the publication
 
-Pushing the tag publishes nothing. Run the [release workflow](./.github/workflows/release.yml) from `main` with the tag:
-in **Actions > release > Run workflow**, keep the branch `main` and enter the tag (e.g. `v0.4.0-beta.3`), or run the
-command printed by `make tag`:
-
-```bash
-gh workflow run release.yml --repo perses/spec --field tag=v<version>
-```
-
-The release workflow always runs from `main`, never from the tagged commit, so the code that verifies and publishes a tag
-is always the reviewed one:
+Pushing the tag runs the [release-tag workflow](./.github/workflows/release-tag.yml), which does nothing but start the
+[release workflow](./.github/workflows/release.yml) when it completes: in the **Actions** tab, the `release` run appears
+a few seconds after the `release-tag` one. GitHub runs the release workflow from `main`, never from the tagged commit,
+so the code that verifies and publishes a tag is always the reviewed one:
 
 1. `verify tag` checks that GitHub verified the tag signature, that the tagged commit is on `main`, and that the version files match. If it fails, nothing is published: fix the cause and release the next version.
 2. The verified commit is built, and the npm package and the CUE module are published in the `release` environment, which only accepts deployments from `main`. Betas get the npm dist-tag `next`; `latest` only moves forward (see `make npm-dist-tag`).

@@ -1,0 +1,19 @@
+name: release-tag
+# Step 3 of a release (see RELEASE.md): a maintainer pushes a signed `v*` tag. This workflow does nothing on purpose:
+# it runs from the tagged commit, so it is not trusted. Its completion starts the `release` workflow, which GitHub
+# always runs from the default branch: the tag is verified and published by reviewed code, whatever the tagged commit
+# contains. This file must exist in every branch a release is tagged from (the default branch and `release/*`).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions: {}
+
+jobs:
+  tag-pushed:
+    name: "tag pushed"
+    runs-on: ubuntu-latest
+    steps:
+      - name: hand over to the release workflow
+        run: echo "The release workflow verifies and publishes ${GITHUB_REF_NAME} from the default branch."

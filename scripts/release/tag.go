@@ -301,19 +301,15 @@ func tagRelease(files versionFiles, v Version, remote string, repo string) error
 	return nil
 }
 
-// releaseInstructions tells the maintainer how to publish a signed tag: push it, then run the release workflow from
-// the default branch with the tag as input. A tag push alone publishes nothing.
+// releaseInstructions tells the maintainer how to publish a signed tag: push it. The push runs the release-tag
+// workflow, whose completion starts the release workflow from the default branch.
 func releaseInstructions(v Version, remote string, repo string) string {
 	return fmt.Sprintf(`
-%[1]s is signed and verified locally. To publish it:
+%[1]s is signed and verified locally. Push it to publish the release:
 
-1. Push the tag:
+  git push %[2]s %[1]s
 
-     git push %[2]s %[1]s
-
-2. Run the release workflow from the default branch with the tag as input, either in
-   https://github.com/%[3]s/actions/workflows/release.yml (Run workflow, tag %[1]s), or with:
-
-     gh workflow run release.yml --repo %[3]s --field tag=%[1]s
+The push runs the release-tag workflow, which starts the release workflow from the default branch. Follow it in
+https://github.com/%[3]s/actions/workflows/release.yml
 `, v.Tag(), remote, repo)
 }
