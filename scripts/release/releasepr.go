@@ -82,10 +82,24 @@ type reviewInput struct {
 	CommitMessage string
 	// Reviews in chronological order.
 	Reviews []review
+	// Permissions maps the lower-case login of each approver to its permission on the repository (admin, maintain,
+	// write, triage, read or none), as returned by the GitHub API.
+	Permissions map[string]string
 }
 
-// evaluateReleaseReview decides the release-review check: a release PR needs an approval of its head commit from
-// someone other than the maintainer who ran the cut. Every other PR, and the merge queue, passes.
+// canApprove reports whether a repository permission lets a user approve a release PR: Write, Maintain or Admin, as
+// required by the review rules of the repository. The GitHub API reports the Maintain role as "write".
+func canApprove(permission string) bool {
+	switch permission {
+	case "admin", "maintain", "write":
+		return true
+	default:
+		return false
+	}
+}
+
+// evaluateReleaseReview decides the release-review check: a release PR needs an approval of its head commit from a
+// user with write access other than the maintainer who ran the cut. Every other PR, and the merge queue, passes.
 func evaluateReleaseReview(in reviewInput) (bool, string) {
 	if in.Event == "merge_group" {
 		return true, "merge queue: the release review is checked on the pull request"
@@ -116,11 +130,12 @@ func evaluateReleaseReview(in reviewInput) (bool, string) {
 	}
 	for _, user := range order {
 		s := states[strings.ToLower(user)]
-		if s.state == "APPROVED" && s.commitID == in.HeadSHA && !strings.EqualFold(user, cutBy) {
+		if s.state == "APPROVED" && s.commitID == in.HeadSHA && !strings.EqualFold(user, cutBy) &&
+			canApprove(in.Permissions[strings.ToLower(user)]) {
 			return true, fmt.Sprintf("approved by @%s, release cut by @%s", user, cutBy)
 		}
 	}
-	return false, fmt.Sprintf("this release PR needs an approval from someone other than @%s (who ran the release cut) on its latest commit", cutBy)
+	return false, fmt.Sprintf("this release PR needs an approval on its latest commit from someone with write access other than @%s (who ran the release cut)", cutBy)
 }
 
 // loadReviewInput reads, from the GitHub API, what the release-review check needs about a pull request.
@@ -170,12 +185,37 @@ func loadReviewInput(repo string, pr string) (reviewInput, error) {
 	if err := json.Unmarshal([]byte(reviewsJSON), &pages); err != nil {
 		return in, fmt.Errorf("unable to read the reviews: %w", err)
 	}
+	in.Permissions = map[string]string{}
 	for _, page := range pages {
 		for _, r := range page {
 			in.Reviews = append(in.Reviews, review{User: r.User.Login, State: r.State, CommitID: r.CommitID})
+			login := strings.ToLower(r.User.Login)
+			if _, known := in.Permissions[login]; known || r.State != "APPROVED" {
+				continue
+			}
+			permissionJSON, err := run("", "gh", "api", fmt.Sprintf("repos/%s/collaborators/%s/permission", repo, r.User.Login))
+			if err != nil {
+				return in, fmt.Errorf("unable to read the permission of @%s: %w", r.User.Login, err)
+			}
+			permission, err := parseCollaboratorPermission([]byte(permissionJSON))
+			if err != nil {
+				return in, err
+			}
+			in.Permissions[login] = permission
 		}
 	}
 	return in, nil
+}
+
+// parseCollaboratorPermission reads the response of GET repos/{repo}/collaborators/{user}/permission.
+func parseCollaboratorPermission(data []byte) (string, error) {
+	var permission struct {
+		Permission string `json:"permission"`
+	}
+	if err := json.Unmarshal(data, &permission); err != nil {
+		return "", fmt.Errorf("unable to read the permission: %w", err)
+	}
+	return permission.Permission, nil
 }
 
 // releaseReview runs the release-review check for an event, reading the pull request from the GitHub API.

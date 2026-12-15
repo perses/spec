@@ -31,7 +31,7 @@ commands:
   bump --version=V                       set V in every version file
   verify-tag --tag=vV [--signature]      verify an existing release tag (branch, version files, and with
                                          --signature the GitHub-verified signature)
-  npm-dist-tag --version=V               print the npm dist-tag of the release (next, latest or vX.Y)
+  npm-dist-tag --version=V               print the npm dist-tag of the release (next, latest or latest-X.Y)
   release-notes --version=V [--commit=C] print the release notes of V released at commit C (default HEAD)
   tag --version=V [--remote=R]           create the signed tag vV on the commit that merged the release PR,
                                          after the same checks as CI; never pushes

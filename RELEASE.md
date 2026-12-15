@@ -102,5 +102,5 @@ The `Release-Cut-By` trailer is required by the `release-review` check, which th
 | `make release-notes version=<version> [commit=<commit>]` | prints the release notes of `<version>` released at `<commit>` (default `HEAD`)    |
 | `make tag version=<version> [remote=<remote>]`           | creates the signed tag on the release commit, after the CI checks; never pushes    |
 | `make verify-tag tag=v<version> [ci=true]`               | verifies an existing tag; `ci=true` also checks the GitHub-verified signature (CI) |
-| `make npm-dist-tag version=<version>`                    | prints the npm dist-tag the release gets: `next`, `latest` or `vX.Y`               |
+| `make npm-dist-tag version=<version>`                    | prints the npm dist-tag the release gets: `next`, `latest` or `latest-X.Y`         |
 | `make release-review event=<event> pr=<number>`          | the `release-review` check (CI)                                                    |

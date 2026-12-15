@@ -196,7 +196,8 @@ func LatestTag(tags []string) (Version, bool) {
 
 // distTag returns the npm dist-tag of a release, given the version currently tagged `latest` ("" if none), so that
 // `latest` never moves backwards: prereleases get `next`, a final release gets `latest` only when it is newer than the
-// current `latest`, and `vX.Y` otherwise.
+// current `latest`, and `latest-X.Y` otherwise, as npm does for its own older lines. npm rejects dist-tags that parse as a
+// semver range, such as `vX.Y`.
 func distTag(v Version, latest string) (string, error) {
 	if v.IsPrerelease() {
 		return "next", nil
@@ -211,7 +212,7 @@ func distTag(v Version, latest string) (string, error) {
 	if v.Compare(current) > 0 {
 		return "latest", nil
 	}
-	return "v" + v.Series(), nil
+	return "latest-" + v.Series(), nil
 }
 
 // parseLatestDistTag reads the output of `npm view <package> dist-tags --json`.

@@ -217,8 +217,8 @@ func TestDistTag(t *testing.T) {
 		{name: "release candidate", version: "0.4.0-rc.0", latest: "0.3.0", want: "next"},
 		{name: "new final release", version: "0.4.0", latest: "0.3.0", want: "latest"},
 		{name: "patch of the latest series", version: "0.4.1", latest: "0.4.0", want: "latest"},
-		{name: "patch of an older series", version: "0.3.1", latest: "0.4.0", want: "v0.3"},
-		{name: "same version as latest", version: "0.4.0", latest: "0.4.0", want: "v0.4"},
+		{name: "patch of an older series", version: "0.3.1", latest: "0.4.0", want: "latest-0.3"},
+		{name: "same version as latest", version: "0.4.0", latest: "0.4.0", want: "latest-0.4"},
 		{name: "first publication", version: "0.1.0", latest: "", want: "latest"},
 		{name: "invalid latest", version: "0.4.0", latest: "garbage", wantErr: true},
 	}

@@ -93,6 +93,26 @@ func TestReleaseCutBy(t *testing.T) {
 	}
 }
 
+func TestParseCollaboratorPermission(t *testing.T) {
+	tests := []struct {
+		json    string
+		want    string
+		wantErr bool
+	}{
+		{json: `{"permission": "admin", "role_name": "admin"}`, want: "admin"},
+		{json: `{"permission": "write", "role_name": "maintain"}`, want: "write"},
+		{json: `{"permission": "read", "role_name": "triage"}`, want: "read"},
+		{json: `{"permission": "none"}`, want: "none"},
+		{json: `not json`, wantErr: true},
+	}
+	for _, tt := range tests {
+		got, err := parseCollaboratorPermission([]byte(tt.json))
+		if (err != nil) != tt.wantErr || got != tt.want {
+			t.Fatalf("parseCollaboratorPermission(%s) = %q, %v", tt.json, got, err)
+		}
+	}
+}
+
 func TestEvaluateReleaseReview(t *testing.T) {
 	const head = "abc123"
 	releasePR := reviewInput{
@@ -104,6 +124,7 @@ func TestEvaluateReleaseReview(t *testing.T) {
 	with := func(reviews ...review) reviewInput {
 		in := releasePR
 		in.Reviews = reviews
+		in.Permissions = map[string]string{"alice": "admin", "bob": "write", "carol": "maintain", "eve": "read", "mallory": "none"}
 		return in
 	}
 	tests := []struct {
@@ -115,8 +136,8 @@ func TestEvaluateReleaseReview(t *testing.T) {
 		{name: "merge group", in: reviewInput{Event: "merge_group"}, wantPass: true, wantMsg: "merge queue"},
 		{name: "ordinary PR", in: reviewInput{Event: "pull_request", Title: "[FEATURE] Something"}, wantPass: true, wantMsg: "not a release PR"},
 		{name: "release PR without trailer", in: reviewInput{Event: "pull_request", Title: releasePR.Title, HeadSHA: head, CommitMessage: "no trailer"}, wantMsg: "Release-Cut-By"},
-		{name: "no review", in: with(), wantMsg: "needs an approval from someone other than @alice"},
-		{name: "cut author approves", in: with(review{User: "alice", State: "APPROVED", CommitID: head}), wantMsg: "needs an approval from someone other than @alice"},
+		{name: "no review", in: with(), wantMsg: "write access other than @alice"},
+		{name: "cut author approves", in: with(review{User: "alice", State: "APPROVED", CommitID: head}), wantMsg: "write access other than @alice"},
 		{name: "cut author approves, other case", in: with(review{User: "Alice", State: "APPROVED", CommitID: head}), wantMsg: "needs an approval"},
 		{name: "second maintainer approves", in: with(review{User: "bob", State: "APPROVED", CommitID: head}), wantPass: true, wantMsg: "@bob"},
 		{name: "approval of an older commit", in: with(review{User: "bob", State: "APPROVED", CommitID: "old"}), wantMsg: "needs an approval"},
@@ -132,6 +153,14 @@ func TestEvaluateReleaseReview(t *testing.T) {
 			review{User: "bob", State: "APPROVED", CommitID: head},
 			review{User: "bob", State: "DISMISSED", CommitID: head},
 		), wantMsg: "needs an approval"},
+		{name: "approval from a maintainer with the Maintain role", in: with(review{User: "carol", State: "APPROVED", CommitID: head}), wantPass: true, wantMsg: "@carol"},
+		{name: "approval from a user with read permission", in: with(review{User: "eve", State: "APPROVED", CommitID: head}), wantMsg: "write access"},
+		{name: "approval from a user without access", in: with(review{User: "mallory", State: "APPROVED", CommitID: head}), wantMsg: "write access"},
+		{name: "approval from a user whose permission is unknown", in: with(review{User: "trent", State: "APPROVED", CommitID: head}), wantMsg: "write access"},
+		{name: "outside approval does not hide a maintainer approval", in: with(
+			review{User: "eve", State: "APPROVED", CommitID: head},
+			review{User: "bob", State: "APPROVED", CommitID: head},
+		), wantPass: true, wantMsg: "@bob"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

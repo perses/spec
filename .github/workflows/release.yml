@@ -41,8 +41,10 @@ jobs:
         id: version
         run: |
           version="${GITHUB_REF_NAME#v}"
+          # Assigned first, so that a failure of the registry lookup stops the job (it wouldn't inside `echo`).
+          dist_tag="$(make -s npm-dist-tag version="${version}")"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "dist-tag=$(make -s npm-dist-tag version="${version}")" >> "${GITHUB_OUTPUT}"
+          echo "dist-tag=${dist_tag}" >> "${GITHUB_OUTPUT}"
 
   build-ts:
     name: "build npm package"

@@ -1,7 +1,8 @@
 name: release-review
 # Required check: a release PR ("[IGNORE] Prepare release vX.Y.Z", opened by the release cut) needs an approval of its
-# latest commit from a maintainer other than the one who ran the cut (its Release-Cut-By trailer). Every other pull
-# request, and the merge queue, passes. The check runs the code of the base branch, never the code of the pull request.
+# latest commit from a user with write access (Write, Maintain or Admin) other than the one who ran the cut (its
+# Release-Cut-By trailer). Every other pull request, and the merge queue, passes. The check runs the code of the base
+# branch, never the code of the pull request.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
