@@ -4,7 +4,4 @@ cue.mod/
 ts/node_modules
 ts/dist
 
-/java/target
-/target
-
 /.github/perses-ci/
