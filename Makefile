@@ -42,3 +42,39 @@ cue-gen:
 cue-test:
 	@echo ">> Run the unit tests for CUE schemas"
 	$(GO) run ./scripts/test-cue/test-cue.go
+
+# Release targets: see RELEASE.md. The configuration of the release tool is in scripts/release/config.go.
+# They never push and never change anything on GitHub or npm.
+remote ?= origin
+ci     ?= false
+commit ?= HEAD
+
+.PHONY: release-bump
+release-bump:
+	@echo ">> Set version $(version) in the version files"
+	$(GO) run ./scripts/release bump --version="$(version)"
+
+.PHONY: verify-tag
+verify-tag:
+	@echo ">> Verify the release tag $(tag)"
+	$(GO) run ./scripts/release verify-tag --tag="$(tag)" --remote="$(remote)" --signature="$(ci)"
+
+.PHONY: npm-dist-tag
+npm-dist-tag:
+	@$(GO) run ./scripts/release npm-dist-tag --version="$(version)"
+
+.PHONY: release-notes
+release-notes:
+	@$(GO) run ./scripts/release release-notes --version="$(version)" --commit="$(commit)"
+
+.PHONY: tag
+tag:
+	$(GO) run ./scripts/release tag --version="$(version)" --remote="$(remote)"
+
+.PHONY: check-cut
+check-cut:
+	@$(GO) run ./scripts/release check-cut --version="$(version)"
+
+.PHONY: release-review
+release-review:
+	@$(GO) run ./scripts/release release-review --event="$(event)" --pr="$(pr)"

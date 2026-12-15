@@ -1,0 +1,48 @@
+name: release-review
+# Required check: a release PR ("[IGNORE] Prepare release vX.Y.Z", opened by the release cut) needs an approval of its
+# latest commit from a user with write access (Write, Maintain or Admin) other than the one who ran the cut (its
+# Release-Cut-By trailer). Every other pull request, and the merge queue, passes. The check runs the code of the base
+# branch, never the code of the pull request.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: release-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-review:
+    name: "release-review"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: merge queue
+        if: github.event_name == 'merge_group'
+        run: echo "The release review is checked on the pull request, not in the merge queue."
+      - name: checkout the base branch
+        if: github.event_name != 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: install Go
+        if: github.event_name != 'merge_group'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "go.mod"
+          cache: false
+      - name: check the approvals
+        if: github.event_name != 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: go run ./scripts/release release-review --event="${EVENT}" --pr="${PR}"

@@ -6,9 +6,6 @@ on:
       - release/*
   pull_request:
   merge_group:
-  release:
-    types:
-      - published
 
 permissions:
   contents: read
