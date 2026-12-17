@@ -12,6 +12,7 @@
 // limitations under the License.
 
 export * from './alerts-data';
+export * from './graph-data';
 export * from './json-data';
 export * from './profile-data';
 export * from './query';
