@@ -15,13 +15,7 @@ package module
 
 import "github.com/perses/spec/cue/plugin"
 
-#Plugin: {
-	kind: plugin.#enumKind @go(plugin.Kind)
-	spec: #PluginSpec      @go(PluginSpec)
-}
+#Plugin: kind: plugin.#enumKind
 
-#Module: {
-	metadata?:   #Metadata @go(Metadata)
-	schemasPath: string    @go(SchemasPath)
-	plugins:     [#Plugin] @go(Plugins)
-}
+// A module provides at least one plugin.
+#Module: plugins: [#Plugin, ...#Plugin]

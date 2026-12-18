@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// expect-error: dashboard.layouts.1: field not allowed
+// expect-error: dashboard.layouts: incompatible list lengths (1 and 2)
 
 package dashboard
 
