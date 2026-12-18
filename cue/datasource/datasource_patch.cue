@@ -21,4 +21,10 @@ import (
 
 #SQLDatasourceSpec: {proxy: sql.#Proxy}
 
-#HTTPDatasourceSpec: {directUrl: common.#URL} | {proxy: http.#Proxy}
+#HTTPDatasourceSpec: {
+	directUrl: common.#URL
+	proxy?:    _|_
+} | {
+	directUrl?: _|_
+	proxy:      http.#Proxy
+}

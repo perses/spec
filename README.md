@@ -47,3 +47,12 @@ Linked packages use their build output, so after a change:
 - Go code or `perses/dev/data`: restart the backend. CUE: nothing to do.
 
 Never commit while linked: `./scripts/link-local/link-local.sh check` fails when a link is present.
+
+## Generating CUE schemas
+
+Run `make cue-gen` with CUE v0.18.0 after changing Go types or generation settings. The published CUE module retains its
+declared language version; handwritten patches preserve validation and wire-format rules that generation cannot express.
+Run `make cue-eval cue-test` to validate the schemas.
+
+The schemas reject malformed JSON references, conflicting HTTP header rules, and SQL driver configurations that the Go
+validators also reject.
