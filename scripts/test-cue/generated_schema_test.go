@@ -45,6 +45,9 @@ func TestGeneratedSchemaValidation(t *testing.T) {
 		{"http direct", "datasource", "#HTTPDatasourceSpec", `{"directUrl":"http://localhost:8080"}`, &datasource.HTTPDatasourceSpec{}, true},
 		{"http both modes", "datasource", "#HTTPDatasourceSpec", `{"directUrl":"http://localhost:8080","proxy":{"kind":"HTTPProxy","spec":{"url":"http://localhost:8081"}}}`, &datasource.HTTPDatasourceSpec{}, false},
 		{"http neither mode", "datasource", "#HTTPDatasourceSpec", `{}`, &datasource.HTTPDatasourceSpec{}, false},
+		{"http direct with null proxy", "datasource", "#HTTPDatasourceSpec", `{"directUrl":"http://localhost:8080","proxy":null}`, &datasource.HTTPDatasourceSpec{}, true},
+		{"http proxy with empty direct url", "datasource", "#HTTPDatasourceSpec", `{"directUrl":"","proxy":{"kind":"HTTPProxy","spec":{"url":"http://localhost:8081"}}}`, &datasource.HTTPDatasourceSpec{}, true},
+		{"http empty direct url with null proxy", "datasource", "#HTTPDatasourceSpec", `{"directUrl":"","proxy":null}`, &datasource.HTTPDatasourceSpec{}, false},
 		{"headers allow only", "datasource/proxy/http", "#Config", `{"url":"http://localhost","allowHeaders":["Accept"],"dropHeaders":[]}`, &httpproxy.Config{}, true},
 		{"headers drop only", "datasource/proxy/http", "#Config", `{"url":"http://localhost","allowHeaders":[],"dropHeaders":["Origin"]}`, &httpproxy.Config{}, true},
 		{"headers conflict", "datasource/proxy/http", "#Config", `{"url":"http://localhost","allowHeaders":["Accept"],"dropHeaders":["Origin"]}`, &httpproxy.Config{}, false},
@@ -66,8 +69,16 @@ func TestGeneratedSchemaValidation(t *testing.T) {
 		{"list default value", "dashboard/variable", "#ListSpec", `{"defaultValue":"a","allowAllValue":false,"allowMultiple":false,"plugin":{"kind":"Example","spec":{}}}`, &variable.ListSpec{}, true},
 		{"list default values", "dashboard/variable", "#ListSpec", `{"defaultValue":["a","b"],"allowAllValue":false,"allowMultiple":true,"plugin":{"kind":"Example","spec":{}}}`, &variable.ListSpec{}, true},
 		{"invalid list default value", "dashboard/variable", "#ListSpec", `{"defaultValue":1,"allowAllValue":false,"allowMultiple":false,"plugin":{"kind":"Example","spec":{}}}`, &variable.ListSpec{}, false},
+		// The cases below go through dashboard.Variable: unmarshalling variable.ListSpec alone does not run its validation.
+		{"list default values without multiple selection", "dashboard", "#Variable", `{"kind":"ListVariable","spec":{"name":"v","defaultValue":["a","b"],"allowAllValue":false,"allowMultiple":false,"plugin":{"kind":"Example","spec":{}}}}`, &dashboard.Variable{}, false},
+		{"list single default value without multiple selection", "dashboard", "#Variable", `{"kind":"ListVariable","spec":{"name":"v","defaultValue":["a"],"allowAllValue":false,"allowMultiple":false,"plugin":{"kind":"Example","spec":{}}}}`, &dashboard.Variable{}, true},
+		{"list default values with multiple selection", "dashboard", "#Variable", `{"kind":"ListVariable","spec":{"name":"v","defaultValue":["a","b"],"allowAllValue":false,"allowMultiple":true,"plugin":{"kind":"Example","spec":{}}}}`, &dashboard.Variable{}, true},
 		{"postgres null prepare threshold", "datasource/proxy/sql", "#PostgresConfig", `{"prepareThreshold":null}`, &sqlproxy.PostgresConfig{}, true},
 		{"mysql null config", "datasource/proxy/sql", "#Config", `{"driver":"mysql","host":"localhost","database":"db","mysql":null}`, &sqlproxy.Config{}, true},
+		{"null postgres config with mysql driver", "datasource/proxy/sql", "#Config", `{"driver":"mysql","host":"localhost","database":"db","postgres":null}`, &sqlproxy.Config{}, true},
+		{"null mysql config with postgres driver", "datasource/proxy/sql", "#Config", `{"driver":"postgres","host":"localhost","database":"db","mysql":null}`, &sqlproxy.Config{}, true},
+		{"postgres config with mysql driver", "datasource/proxy/sql", "#Config", `{"driver":"mysql","host":"localhost","database":"db","postgres":{}}`, &sqlproxy.Config{}, false},
+		{"mysql config with postgres driver", "datasource/proxy/sql", "#Config", `{"driver":"postgres","host":"localhost","database":"db","mysql":{}}`, &sqlproxy.Config{}, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

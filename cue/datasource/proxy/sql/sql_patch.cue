@@ -19,14 +19,16 @@ package sql
 	driver:   #enumDriver
 	host:     !=""
 	database: !=""
+	// Go only counts a driver config as set when it is not null,
+	// so a null config is accepted for a driver other than the selected one.
 	if driver != "mysql" {
-		mysql?: _|_
+		mysql?: null
 	}
 	if driver != "mariadb" {
 		mariadb?: null
 	}
 	if driver != "postgres" {
-		postgres?: _|_
+		postgres?: null
 	}
 }
 

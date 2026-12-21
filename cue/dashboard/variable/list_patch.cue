@@ -13,7 +13,18 @@
 
 package variable
 
+import "list"
+
 // A default value is marshalled as a string, or as a list of strings.
 #DefaultValue: string | [...string]
 
 #Sort: #enumSort
+
+#ListSpec: {
+	// Redeclared from the generated file: CUE references are lexical, so the
+	// field used by the condition below must be declared in this struct.
+	allowMultiple: bool
+	// A list of several default values needs multiple selection. The condition is inside the field value:
+	// an `if` around the field would leave the whole struct incomplete until allowMultiple is set.
+	defaultValue?: [if !allowMultiple {null | string | list.MaxItems(1)}, _][0]
+}
