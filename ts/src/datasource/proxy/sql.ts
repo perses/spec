@@ -49,6 +49,6 @@ export interface PostgresConfig {
   // connectTimeout the timeout value used for socket connect operations.
   connectTimeout?: DurationString;
   // PrepareThreshold specifies the number of PreparedStatement executions that must occur before the driver begins using server-side prepared statements.
-  prepareThreshold?: DurationString;
+  prepareThreshold?: number;
   sslMode?: 'disable' | 'allow' | 'prefer' | 'require' | 'verify-full' | 'verify-ca';
 }
