@@ -21,4 +21,12 @@ import (
 
 #SQLDatasourceSpec: {proxy: sql.#Proxy}
 
-#HTTPDatasourceSpec: {directUrl: common.#URL} | {proxy: http.#Proxy}
+// Go only counts a connection as configured when directUrl is not empty or proxy is not null,
+// so a null proxy or an empty directUrl is accepted next to the other connection.
+#HTTPDatasourceSpec: {
+	directUrl: common.#URL
+	proxy?:    null
+} | {
+	directUrl?: ""
+	proxy:      http.#Proxy
+}
