@@ -22,23 +22,25 @@ package plugin
 		#KindSilencesQuery |
 		#KindJsonQuery |
 		#KindGraphQuery |
+		#KindTimeSeriesExpressionQuery |
 		#KindExplore |
 		#KindAnnotation
 
-#KindVariable:        #Kind & "Variable"
-#KindDatasource:      #Kind & "Datasource"
-#KindPanel:           #Kind & "Panel"
-#KindTimeSeriesQuery: #Kind & "TimeSeriesQuery"
-#KindTraceQuery:      #Kind & "TraceQuery"
-#KindProfileQuery:    #Kind & "ProfileQuery"
-#KindLogQuery:        #Kind & "LogQuery"
-#KindQuery:           #Kind & "Query"
-#KindAlertsQuery:     #Kind & "AlertsQuery"
-#KindSilencesQuery:   #Kind & "SilencesQuery"
-#KindJsonQuery:       #Kind & "JsonQuery"
-#KindGraphQuery:      #Kind & "GraphQuery"
-#KindExplore:         #Kind & "Explore"
-#KindAnnotation:      #Kind & "Annotation"
+#KindVariable:                  #Kind & "Variable"
+#KindDatasource:                #Kind & "Datasource"
+#KindPanel:                     #Kind & "Panel"
+#KindTimeSeriesQuery:           #Kind & "TimeSeriesQuery"
+#KindTraceQuery:                #Kind & "TraceQuery"
+#KindProfileQuery:              #Kind & "ProfileQuery"
+#KindLogQuery:                  #Kind & "LogQuery"
+#KindQuery:                     #Kind & "Query"
+#KindAlertsQuery:               #Kind & "AlertsQuery"
+#KindSilencesQuery:             #Kind & "SilencesQuery"
+#KindJsonQuery:                 #Kind & "JsonQuery"
+#KindGraphQuery:                #Kind & "GraphQuery"
+#KindTimeSeriesExpressionQuery: #Kind & "TimeSeriesExpressionQuery"
+#KindExplore:                   #Kind & "Explore"
+#KindAnnotation:                #Kind & "Annotation"
 
 #Metadata: {
 
